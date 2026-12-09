@@ -1,0 +1,35 @@
+{
+  "hardware": {
+    "device": "cpu",
+    "torch_threads": 11,
+    "batch_size": 8
+  },
+  "standard_train_py_measured": {
+    "init_sec": 6.91,
+    "train_samples_balanced": 65741,
+    "train_batches": 8218,
+    "val_samples": 28139,
+    "val_batches": 3518,
+    "train_only_1_epoch_sec": 1163.74,
+    "val_only_1_epoch_sec": 90.65,
+    "total_1_epoch_train_plus_val_sec": 1254.38,
+    "total_1_epoch_train_plus_val_min": 20.91,
+    "ms_per_train_batch": 141.61,
+    "ms_per_val_batch": 25.77,
+    "estimated_50_epochs_sec": 62719.1,
+    "estimated_50_epochs_min": 1045.3,
+    "estimated_50_epochs_hours": 17.42
+  },
+  "train_continuous_py_extrapolated": {
+    "transition_samples_per_class": 100,
+    "cont_train_samples": 86659,
+    "cont_val_samples": 37139,
+    "estimated_1_epoch_sec": 1653.66,
+    "estimated_50_epochs_hours": 22.97
+  },
+  "comparison_with_readme_stated": {
+    "readme_stated_epoch_sec": 18.28,
+    "discrepancy_ratio": 68.62,
+    "note": "README.md:47 states '18.28 s' per epoch (likely from an earlier smaller 78/89-class dataset or larger batch/GPU run); full 301-class batch_size=8 CPU epoch is much longer."
+  }
+}

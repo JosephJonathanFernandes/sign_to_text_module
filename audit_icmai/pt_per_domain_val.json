@@ -1,0 +1,46 @@
+{
+  "MVI": {
+    "total": 321,
+    "correct": 221,
+    "signs_total": 272,
+    "signs_correct": 221,
+    "reject_total": 49,
+    "reject_correct": 0,
+    "overall_acc_pct": 68.85,
+    "signs_acc_pct": 81.25,
+    "reject_acc_pct": 0.0
+  },
+  "cvae": {
+    "total": 119,
+    "correct": 58,
+    "signs_total": 105,
+    "signs_correct": 58,
+    "reject_total": 14,
+    "reject_correct": 0,
+    "overall_acc_pct": 48.74,
+    "signs_acc_pct": 55.24,
+    "reject_acc_pct": 0.0
+  },
+  "unknown": {
+    "total": 304,
+    "correct": 202,
+    "signs_total": 280,
+    "signs_correct": 202,
+    "reject_total": 24,
+    "reject_correct": 0,
+    "overall_acc_pct": 66.45,
+    "signs_acc_pct": 72.14,
+    "reject_acc_pct": 0.0
+  },
+  "webcam": {
+    "total": 27395,
+    "correct": 25791,
+    "signs_total": 26308,
+    "signs_correct": 25772,
+    "reject_total": 1087,
+    "reject_correct": 19,
+    "overall_acc_pct": 94.14,
+    "signs_acc_pct": 97.96,
+    "reject_acc_pct": 1.75
+  }
+}

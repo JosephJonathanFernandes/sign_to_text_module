@@ -1,0 +1,262 @@
+{
+  "learned_attention": {
+    "sigma_init_cfg": 0.15,
+    "learnable_sigma_cfg": true,
+    "learned_sigma_in_ckpt": 9.163471221923828,
+    "learned_head_temperatures": [
+      0.44529739022254944,
+      0.5194212198257446,
+      2.3255345821380615,
+      2.7143900394439697
+    ],
+    "learned_spatial_temperature": 1.0
+  },
+  "tensor_shape_trace": [
+    {
+      "stage": "spatial_gnn",
+      "in": [
+        [
+          1,
+          20,
+          506
+        ]
+      ],
+      "out": [
+        1,
+        20,
+        16
+      ]
+    },
+    {
+      "stage": "conv_pw",
+      "in": [
+        [
+          1,
+          506,
+          20
+        ]
+      ],
+      "out": [
+        1,
+        128,
+        20
+      ]
+    },
+    {
+      "stage": "conv_dw",
+      "in": [
+        [
+          1,
+          128,
+          20
+        ]
+      ],
+      "out": [
+        1,
+        128,
+        20
+      ]
+    },
+    {
+      "stage": "conv_pw2",
+      "in": [
+        [
+          1,
+          128,
+          20
+        ]
+      ],
+      "out": [
+        1,
+        128,
+        20
+      ]
+    },
+    {
+      "stage": "conv_norm_groupnorm",
+      "in": [
+        [
+          1,
+          128,
+          20
+        ]
+      ],
+      "out": [
+        1,
+        128,
+        20
+      ]
+    },
+    {
+      "stage": "frame_weight_scorer",
+      "in": [
+        [
+          1,
+          20,
+          144
+        ]
+      ],
+      "out": [
+        1,
+        20,
+        1
+      ]
+    },
+    {
+      "stage": "input_proj",
+      "in": [
+        [
+          1,
+          20,
+          144
+        ]
+      ],
+      "out": [
+        1,
+        20,
+        64
+      ]
+    },
+    {
+      "stage": "bigru_3layer",
+      "in": [
+        [
+          1,
+          20,
+          64
+        ]
+      ],
+      "out": [
+        [
+          1,
+          20,
+          128
+        ],
+        [
+          6,
+          1,
+          64
+        ]
+      ]
+    },
+    {
+      "stage": "post_gru_layernorm",
+      "in": [
+        [
+          1,
+          20,
+          128
+        ]
+      ],
+      "out": [
+        1,
+        20,
+        128
+      ]
+    },
+    {
+      "stage": "hybrid_attention",
+      "in": [
+        [
+          1,
+          20,
+          128
+        ],
+        [
+          1,
+          20
+        ]
+      ],
+      "out": [
+        [
+          1,
+          128
+        ],
+        "list"
+      ]
+    },
+    {
+      "stage": "spatial_attention_noop",
+      "in": [
+        [
+          1,
+          128
+        ]
+      ],
+      "out": [
+        [
+          1,
+          128
+        ],
+        [
+          1,
+          3
+        ]
+      ]
+    },
+    {
+      "stage": "fc_classifier",
+      "in": [
+        [
+          1,
+          128
+        ]
+      ],
+      "out": [
+        1,
+        301
+      ]
+    }
+  ],
+  "metrics_comparison": {
+    "original_evaluate_robustness_92519": {
+      "subset_name": "Original evaluate_robustness.py set (92,519)",
+      "n_samples": 92519,
+      "overall_acc_301_pct": 94.13,
+      "overall_acc_301_raw": 0.9412985440828371,
+      "macro_precision_301_pct": 94.66,
+      "macro_recall_301_pct": 97.88,
+      "macro_f1_301_pct": 95.81,
+      "weighted_f1_301_pct": 92.25,
+      "signs_only_acc_300_pct": 98.22,
+      "signs_only_macro_f1_300_pct": 98.06
+    },
+    "held_out_val_all_28139": {
+      "subset_name": "Full Held-Out Val Split (28,139)",
+      "n_samples": 28139,
+      "overall_acc_301_pct": 93.37,
+      "overall_acc_301_raw": 0.9336508049326557,
+      "macro_precision_301_pct": 93.96,
+      "macro_recall_301_pct": 97.04,
+      "macro_f1_301_pct": 95.06,
+      "weighted_f1_301_pct": 91.52,
+      "signs_only_acc_300_pct": 97.36,
+      "signs_only_macro_f1_300_pct": 97.19
+    },
+    "held_out_val_rob_subset_27754": {
+      "subset_name": "Held-Out Val (webcam+MVI+reject, 27,754)",
+      "n_samples": 27754,
+      "overall_acc_301_pct": 93.72,
+      "overall_acc_301_raw": 0.937234272537292,
+      "macro_precision_301_pct": 94.19,
+      "macro_recall_301_pct": 97.43,
+      "macro_f1_301_pct": 95.36,
+      "weighted_f1_301_pct": 91.85,
+      "signs_only_acc_300_pct": 97.79,
+      "signs_only_macro_f1_300_pct": 97.59
+    },
+    "train_split_65659": {
+      "subset_name": "Training Split Only (65,659)",
+      "n_samples": 65659,
+      "overall_acc_301_pct": 94.14,
+      "overall_acc_301_raw": 0.9413637125146591,
+      "macro_precision_301_pct": 94.8,
+      "macro_recall_301_pct": 97.85,
+      "macro_f1_301_pct": 95.87,
+      "weighted_f1_301_pct": 92.29,
+      "signs_only_acc_300_pct": 98.17,
+      "signs_only_macro_f1_300_pct": 98.04
+    }
+  },
+  "elapsed_sec": 204.54
+}

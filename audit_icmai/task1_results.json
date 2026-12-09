@@ -1,0 +1,415 @@
+{
+  "pytorch_val_metrics_from_task669": {
+    "val_total": 28139,
+    "val_valid_signs": 26965,
+    "val_reject": 1174,
+    "overall_acc_301_pct": 93.37,
+    "signs_only_acc_300_pct": 97.36,
+    "macro_precision_301_pct": 93.96,
+    "macro_recall_301_pct": 97.04,
+    "macro_f1_301_pct": 95.06,
+    "reject_precision_pct": 95.0,
+    "reject_recall_pct": 1.62,
+    "reject_f1_pct": 3.18,
+    "reject_tp": 19,
+    "reject_fp": 1,
+    "reject_fn": 1155
+  },
+  "checkpoint_inspection": {
+    "epoch": 50,
+    "saved_val_acc": 83.10301682191019,
+    "num_classes": 301,
+    "has_domain_classifier_weights": false,
+    "domain_keys": [],
+    "gnn_keys_count": 10,
+    "conv_keys_count": 7,
+    "attention_keys": [
+      "attention.sigma",
+      "attention.score_nets.0.0.weight",
+      "attention.score_nets.0.0.bias",
+      "attention.score_nets.0.2.weight",
+      "attention.score_nets.1.0.weight",
+      "attention.score_nets.1.0.bias",
+      "attention.score_nets.1.2.weight",
+      "attention.score_nets.2.0.weight",
+      "attention.score_nets.2.0.bias",
+      "attention.score_nets.2.2.weight",
+      "attention.score_nets.3.0.weight",
+      "attention.score_nets.3.0.bias",
+      "attention.score_nets.3.2.weight",
+      "attention.temperatures.0",
+      "attention.temperatures.1",
+      "attention.temperatures.2",
+      "attention.temperatures.3",
+      "attention.head_proj.weight",
+      "attention.head_proj.bias",
+      "spatial_attention.temperature",
+      "spatial_attention.spatial_scorer.0.weight",
+      "spatial_attention.spatial_scorer.0.bias",
+      "spatial_attention.spatial_scorer.2.weight"
+    ]
+  },
+  "overlap_audit": {
+    "evaluate_robustness": {
+      "total": 92519,
+      "in_train": 64765,
+      "in_val": 27754,
+      "train_pct": 70.0
+    },
+    "generate_report_metrics_webcam": {
+      "total": 87684,
+      "in_train": 61376,
+      "in_val": 26308,
+      "train_pct": 70.0
+    }
+  },
+  "worst_15_all_classes": [
+    {
+      "class_idx": 142,
+      "class_name": "his",
+      "support": 90,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    {
+      "class_idx": 300,
+      "class_name": "__reject__",
+      "support": 1174,
+      "correct": 19,
+      "accuracy": 0.016183986371379896
+    },
+    {
+      "class_idx": 119,
+      "class_name": "good",
+      "support": 90,
+      "correct": 17,
+      "accuracy": 0.18888888888888888
+    },
+    {
+      "class_idx": 5,
+      "class_name": "5",
+      "support": 90,
+      "correct": 32,
+      "accuracy": 0.35555555555555557
+    },
+    {
+      "class_idx": 268,
+      "class_name": "ugly",
+      "support": 90,
+      "correct": 59,
+      "accuracy": 0.6555555555555556
+    },
+    {
+      "class_idx": 189,
+      "class_name": "nice",
+      "support": 90,
+      "correct": 73,
+      "accuracy": 0.8111111111111111
+    },
+    {
+      "class_idx": 176,
+      "class_name": "mean",
+      "support": 90,
+      "correct": 74,
+      "accuracy": 0.8222222222222222
+    },
+    {
+      "class_idx": 1,
+      "class_name": "1",
+      "support": 90,
+      "correct": 76,
+      "accuracy": 0.8444444444444444
+    },
+    {
+      "class_idx": 102,
+      "class_name": "expensive",
+      "support": 90,
+      "correct": 76,
+      "accuracy": 0.8444444444444444
+    },
+    {
+      "class_idx": 82,
+      "class_name": "dead",
+      "support": 90,
+      "correct": 78,
+      "accuracy": 0.8666666666666667
+    },
+    {
+      "class_idx": 233,
+      "class_name": "sick",
+      "support": 90,
+      "correct": 78,
+      "accuracy": 0.8666666666666667
+    },
+    {
+      "class_idx": 238,
+      "class_name": "small_little",
+      "support": 90,
+      "correct": 78,
+      "accuracy": 0.8666666666666667
+    },
+    {
+      "class_idx": 256,
+      "class_name": "they",
+      "support": 90,
+      "correct": 78,
+      "accuracy": 0.8666666666666667
+    },
+    {
+      "class_idx": 274,
+      "class_name": "we",
+      "support": 90,
+      "correct": 78,
+      "accuracy": 0.8666666666666667
+    },
+    {
+      "class_idx": 83,
+      "class_name": "deaf",
+      "support": 90,
+      "correct": 79,
+      "accuracy": 0.8777777777777778
+    }
+  ],
+  "worst_15_sign_classes": [
+    {
+      "class_idx": 142,
+      "class_name": "his",
+      "support": 90,
+      "correct": 0,
+      "accuracy": 0.0
+    },
+    {
+      "class_idx": 119,
+      "class_name": "good",
+      "support": 90,
+      "correct": 17,
+      "accuracy": 0.18888888888888888
+    },
+    {
+      "class_idx": 5,
+      "class_name": "5",
+      "support": 90,
+      "correct": 32,
+      "accuracy": 0.35555555555555557
+    },
+    {
+      "class_idx": 268,
+      "class_name": "ugly",
+      "support": 90,
+      "correct": 59,
+      "accuracy": 0.6555555555555556
+    },
+    {
+      "class_idx": 189,
+      "class_name": "nice",
+      "support": 90,
+      "correct": 73,
+      "accuracy": 0.8111111111111111
+    },
+    {
+      "class_idx": 176,
+      "class_name": "mean",
+      "support": 90,
+      "correct": 74,
+      "accuracy": 0.8222222222222222
+    },
+    {
+      "class_idx": 1,
+      "class_name": "1",
+      "support": 90,
+      "correct": 76,
+      "accuracy": 0.8444444444444444
+    },
+    {
+      "class_idx": 102,
+      "class_name": "expensive",
+      "support": 90,
+      "correct": 76,
+      "accuracy": 0.8444444444444444
+    },
+    {
+      "class_idx": 82,
+      "class_name": "dead",
+      "support": 90,
+      "correct": 78,
+      "accuracy": 0.8666666666666667
+    },
+    {
+      "class_idx": 233,
+      "class_name": "sick",
+      "support": 90,
+      "correct": 78,
+      "accuracy": 0.8666666666666667
+    },
+    {
+      "class_idx": 238,
+      "class_name": "small_little",
+      "support": 90,
+      "correct": 78,
+      "accuracy": 0.8666666666666667
+    },
+    {
+      "class_idx": 256,
+      "class_name": "they",
+      "support": 90,
+      "correct": 78,
+      "accuracy": 0.8666666666666667
+    },
+    {
+      "class_idx": 274,
+      "class_name": "we",
+      "support": 90,
+      "correct": 78,
+      "accuracy": 0.8666666666666667
+    },
+    {
+      "class_idx": 83,
+      "class_name": "deaf",
+      "support": 90,
+      "correct": 79,
+      "accuracy": 0.8777777777777778
+    },
+    {
+      "class_idx": 156,
+      "class_name": "it",
+      "support": 90,
+      "correct": 79,
+      "accuracy": 0.8777777777777778
+    }
+  ],
+  "per_domain_val": {
+    "MVI": {
+      "total": 321,
+      "correct": 169,
+      "overall_acc": 52.65,
+      "signs_total": 272,
+      "signs_correct": 168,
+      "signs_acc": 61.76,
+      "reject_total": 49,
+      "reject_correct": 1,
+      "reject_acc": 2.04
+    },
+    "cvae": {
+      "total": 119,
+      "correct": 49,
+      "overall_acc": 41.18,
+      "signs_total": 105,
+      "signs_correct": 49,
+      "signs_acc": 46.67,
+      "reject_total": 14,
+      "reject_correct": 0,
+      "reject_acc": 0.0
+    },
+    "unknown": {
+      "total": 304,
+      "correct": 176,
+      "overall_acc": 57.89,
+      "signs_total": 280,
+      "signs_correct": 176,
+      "signs_acc": 62.86,
+      "reject_total": 24,
+      "reject_correct": 0,
+      "reject_acc": 0.0
+    },
+    "webcam": {
+      "total": 27395,
+      "correct": 24303,
+      "overall_acc": 88.71,
+      "signs_total": 26308,
+      "signs_correct": 24238,
+      "signs_acc": 92.13,
+      "reject_total": 1087,
+      "reject_correct": 65,
+      "reject_acc": 5.98
+    }
+  },
+  "hdf5_89883_domain_counts": {
+    "cvae": 325,
+    "webcam": 87684,
+    "unknown": 954,
+    "MVI": 920
+  },
+  "full_93798_domain_counts": {
+    "cvae": 377,
+    "webcam": 91302,
+    "unknown": 1044,
+    "MVI": 1075
+  },
+  "manifest_consolidated_stats": {
+    "total_rows": 118114,
+    "group_counts": {
+      "main_positive": 89883,
+      "refining_adapter": 6690,
+      "refining_phase2": 16134,
+      "refining_negative": 1492,
+      "negative": 3915
+    },
+    "consolidated_domain_counts": {
+      "cvae": 379,
+      "webcam": 108906,
+      "unknown": 7753,
+      "MVI": 1076
+    },
+    "is_augmented_by_group": {
+      "refining_phase2": 8751,
+      "refining_negative": 635,
+      "negative": 2602
+    },
+    "val_hdf5_checked": 26965,
+    "val_exact_sha256_in_train": 13139
+  },
+  "leakage_in_val": {
+    "n_val_checked": 28139,
+    "feature_space": "20x253 normalized position block (5,060 dims), same-class nearest neighbor in train_idx",
+    "exact_duplicates_l2_lt_1e-4": 10572,
+    "exact_duplicates_pct": 37.57,
+    "near_dup_cos_gt_0.995": 14000,
+    "near_dup_cos_gt_0.995_pct": 49.75,
+    "near_dup_cos_gt_0.99": 14804,
+    "near_dup_cos_gt_0.99_pct": 52.61,
+    "near_dup_cos_gt_0.98": 16120,
+    "near_dup_cos_gt_0.98_pct": 57.29,
+    "near_dup_l2_lt_1.0": 13222,
+    "near_dup_l2_lt_1.0_pct": 46.99,
+    "near_dup_l2_lt_2.0": 13246,
+    "near_dup_l2_lt_2.0_pct": 47.07,
+    "near_dup_l2_lt_3.0": 13302,
+    "near_dup_l2_lt_3.0_pct": 47.27,
+    "l2_quantiles": {
+      "min": 0.0,
+      "p05": 0.0,
+      "p10": 0.0,
+      "p25": 0.0,
+      "p50": 6.9894,
+      "p75": 28.9566,
+      "p90": 45.3069
+    },
+    "cos_quantiles": {
+      "p10": 0.8068,
+      "p25": 0.91914,
+      "p50": 0.99453,
+      "p75": 1.0,
+      "p90": 1.0,
+      "p95": 1.0
+    },
+    "reject_npy_shared_stem_in_val": 396,
+    "reject_npy_val_total": 1174,
+    "processed_dir_provenance": {
+      "total_npy": 90000,
+      "augmented_named_npy": 45327,
+      "augmented_pct": 50.36,
+      "webcam_named": 87801,
+      "mvi_named": 920,
+      "cvae_named": 325,
+      "source_stems_with_multiple_variants": 12957,
+      "examples": [
+        "0/webcam_1779710698316_crossfade_splice (2 variants)",
+        "0/webcam_1779710744965 (2 variants)",
+        "0/webcam_1779710744965_crossfade_splice (2 variants)",
+        "0/webcam_1779710790926_tempo_aligned_splice (2 variants)",
+        "0/webcam_1779710806377_multi_splice (2 variants)"
+      ]
+    }
+  },
+  "elapsed_sec": 156.99
+}
