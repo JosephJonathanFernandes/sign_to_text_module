@@ -117,15 +117,17 @@ class ISLDataset(Dataset):
                     self.class_to_idx[neg_label] = len(self.classes)
                     self.classes.append(neg_label)
                 
-            def _get_domain_idx_h5(filename: str) -> int:
-                if filename.startswith("webcam_") or filename.startswith("MVI_") or filename.startswith("cvae_"):
-                    parts = filename.split("_")
-                    if len(parts) >= 2:
-                        d_str = f"{parts[0]}_{parts[1]}"
-                    else:
-                        d_str = "unknown"
+            def _get_domain_idx_h5(filename: str, default_domain: str = "unknown") -> int:
+                # Map filenames to the 4 canonical domains {cvae, webcam, unknown, MVI}
+                # matching compile_hdf5.py instead of exploding unique timestamps.
+                if filename.startswith("webcam_"):
+                    d_str = "webcam"
+                elif filename.startswith("MVI_"):
+                    d_str = "MVI"
+                elif filename.startswith("cvae_"):
+                    d_str = "cvae"
                 else:
-                    d_str = "unknown"
+                    d_str = default_domain if default_domain in self.domain_to_idx else "unknown"
 
                 if d_str not in self.domain_to_idx:
                     self.domain_to_idx[d_str] = len(self.domains)
@@ -134,15 +136,28 @@ class ISLDataset(Dataset):
 
             if neg_root and os.path.isdir(neg_root):
                 neg_idx = self.class_to_idx[neg_label]
+                skipped_collisions = set()
                 for _root, _dirs, files in os.walk(neg_root):
+                    rel = os.path.relpath(_root, neg_root)
+                    top_folder = rel.split(os.sep)[0] if rel != "." else ""
+                    # Non-destructively skip negative subfolders that collide with active sign classes
+                    if top_folder and top_folder != neg_label and top_folder in self.class_to_idx:
+                        skipped_collisions.add(top_folder)
+                        continue
                     for fname in files:
                         if fname.endswith(".npy"):
                             fpath = os.path.join(_root, fname)
                             try:
                                 if np.load(fpath).size > 0:
-                                    d_idx = _get_domain_idx_h5(fname)
+                                    d_idx = _get_domain_idx_h5(fname, default_domain="webcam")
                                     self.samples.append((fpath, neg_idx, 1.0, d_idx))
-                            except Exception: pass
+                            except Exception:
+                                pass
+                if skipped_collisions:
+                    print(
+                        f"[Dataset] Skipped {len(skipped_collisions)} negative subfolder(s) colliding "
+                        f"with active positive classes: {sorted(skipped_collisions)}"
+                    )
             
             if archived_root and os.path.isdir(archived_root):
                 for cls_name in os.listdir(archived_root):
@@ -448,92 +463,104 @@ class ISLDataset(Dataset):
 
     @staticmethod
     def _augment(seq: np.ndarray) -> np.ndarray:
-        """Apply random augmentations to a sequence.
-        Works with all configured feature sizes.
+        """Apply random augmentations consistently to position features, then recompute velocity.
+
+        When velocity is appended (feat_dim == 2 * FRAME_FEAT_DIM), augmentations
+        operate strictly on the position block [0:FRAME_FEAT_DIM] (rotating both
+        wrist-centered hands 0:126 and face-relative hands 126:252 identically),
+        recompute proximity, and recompute exact finite-difference velocity f_t - f_{t-1}.
         """
-        seq = seq.copy()
+        seq = seq.copy().astype(np.float32)
         num_frames, feat_dim = seq.shape
+        has_velocity = (feat_dim >= 2 * FRAME_FEAT_DIM) and (FRAME_FEAT_DIM > 0)
+        pos = seq[:, :FRAME_FEAT_DIM].copy() if has_velocity else seq
+        pos_dim = pos.shape[1]
 
-        # 1) Gaussian noise (70% chance)
+        # 1) Gaussian noise on position block (70% chance)
         if np.random.rand() < 0.7:
-            noise = np.random.randn(*seq.shape) * 0.015
-            seq = seq + noise.astype(np.float32)
+            noise = np.random.randn(*pos.shape) * 0.015
+            pos = pos + noise.astype(np.float32)
 
-        # 2) Random scaling (60% chance)
+        # 2) Random scaling on position block (60% chance)
         if np.random.rand() < 0.6:
             scale = np.random.uniform(0.88, 1.12)
-            seq = seq * scale
+            pos = (pos * scale).astype(np.float32)
 
         # 3) Temporal shift -- roll frames (50% chance)
         if np.random.rand() < 0.5:
             shift = np.random.randint(-3, 4)
-            seq = np.roll(seq, shift, axis=0)
+            pos = np.roll(pos, shift, axis=0)
 
         # 4) TimeMasking / Temporal Cutout (30% chance)
-        #    Zero out a contiguous block of 2-5 frames to simulate webcam stutter
         if np.random.rand() < 0.30 and num_frames > 10:
             mask_len = np.random.randint(2, 6)
             start_idx = np.random.randint(0, num_frames - mask_len)
-            seq[start_idx:start_idx + mask_len] = 0.0
+            pos[start_idx:start_idx + mask_len] = 0.0
 
         # 4b) Random scattered frame dropout (25% chance)
-        #     Zero out 1-3 random non-consecutive frames to simulate MediaPipe tracking glitches
         if np.random.rand() < 0.25:
             n_drop = np.random.randint(1, 4)
             drop_idx = np.random.choice(num_frames, n_drop, replace=False)
-            seq[drop_idx] = 0.0
+            pos[drop_idx] = 0.0
 
-        # 5) XY rotation of RAW hand landmarks (40% chance)
-        #    Rotate each raw hand block in the XY plane by a small angle.
+        # 5) Consistent XY rotation of BOTH raw hands (0:126) and face-relative hands (126:252) (40% chance)
         if np.random.rand() < 0.4:
             angle = np.random.uniform(-15, 15) * np.pi / 180
             cos_a, sin_a = np.cos(angle), np.sin(angle)
-            for f in range(num_frames):
-                raw_dim = min(feat_dim, RAW_FRAME_FEAT_DIM)
-                hand_blocks = raw_dim // LANDMARK_DIM
-                for b in range(hand_blocks):
-                    start = b * LANDMARK_DIM
-                    end = start + LANDMARK_DIM
-                    pos = seq[f, start:end].reshape(-1, 3)
-                    x_rot = pos[:, 0] * cos_a - pos[:, 1] * sin_a
-                    y_rot = pos[:, 0] * sin_a + pos[:, 1] * cos_a
-                    pos[:, 0] = x_rot
-                    pos[:, 1] = y_rot
-                    seq[f, start:end] = pos.flatten()
+            # Rotate all 63-D hand landmark blocks present in position space (up to 4 blocks: L_raw, R_raw, L_rel, R_rel)
+            rot_dim = min(pos_dim, 2 * RAW_FRAME_FEAT_DIM)
+            hand_blocks = rot_dim // LANDMARK_DIM
+            for b in range(hand_blocks):
+                start = b * LANDMARK_DIM
+                end = start + LANDMARK_DIM
+                pts = pos[:, start:end].reshape(num_frames, -1, 3)
+                x_rot = pts[:, :, 0] * cos_a - pts[:, :, 1] * sin_a
+                y_rot = pts[:, :, 0] * sin_a + pts[:, :, 1] * cos_a
+                pts[:, :, 0] = x_rot
+                pts[:, :, 1] = y_rot
+                pos[:, start:end] = pts.reshape(num_frames, LANDMARK_DIM)
 
-        # 6) Time warping (40% chance - increased from 30%)
-        #    Slightly speed up or slow down by resampling frames
+        # 6) Time warping (40% chance)
         if np.random.rand() < 0.4:
-            warp = np.random.uniform(0.75, 1.25)  # Increased range
+            warp = np.random.uniform(0.75, 1.25)
             new_len = max(int(num_frames * warp), num_frames)
             indices = np.linspace(0, num_frames - 1, new_len, dtype=int)
-            warped = seq[indices]
+            warped = pos[indices]
             re_idx = np.linspace(0, len(warped) - 1, num_frames, dtype=int)
-            seq = warped[re_idx]
+            pos = warped[re_idx]
 
-        # 7) Per-hand coordinate dropout (20% chance) - NEW
-        #    Randomly zero out entire hand for some frames
+        # 7) Per-hand coordinate dropout (20% chance) -- drop matching raw & face-relative hand blocks
         if np.random.rand() < 0.2:
-            raw_dim = min(feat_dim, RAW_FRAME_FEAT_DIM)
+            raw_dim = min(pos_dim, RAW_FRAME_FEAT_DIM)
             hand_blocks = raw_dim // LANDMARK_DIM
-            for _ in range(np.random.randint(1, 2)):
+            if hand_blocks > 0:
                 hand_to_drop = np.random.randint(0, hand_blocks)
                 start = hand_to_drop * LANDMARK_DIM
                 end = start + LANDMARK_DIM
-                drop_frames = np.random.choice(num_frames,
-                                              max(1, num_frames // 3),
-                                              replace=False)
-                seq[drop_frames, start:end] = 0.0
+                drop_frames = np.random.choice(num_frames, max(1, num_frames // 3), replace=False)
+                pos[drop_frames, start:end] = 0.0
+                rel_start = RAW_FRAME_FEAT_DIM + start
+                rel_end = RAW_FRAME_FEAT_DIM + end
+                if rel_end <= pos_dim:
+                    pos[drop_frames, rel_start:rel_end] = 0.0
 
-        # 8) Stronger noise on specific frames (25% chance) - NEW
+        # 8) Stronger noise on specific frames (25% chance)
         if np.random.rand() < 0.25:
-            noise_frames = np.random.choice(num_frames,
-                                           max(1, num_frames // 4),
-                                           replace=False)
-            seq[noise_frames] += np.random.randn(len(noise_frames), feat_dim) * 0.03
+            noise_frames = np.random.choice(num_frames, max(1, num_frames // 4), replace=False)
+            pos[noise_frames] += (np.random.randn(len(noise_frames), pos_dim) * 0.03).astype(np.float32)
 
-        seq = ISLDataset._recompute_proximity(seq)
-        return seq
+        pos = ISLDataset._recompute_proximity(pos)
+
+        if has_velocity:
+            vel = np.zeros_like(pos, dtype=np.float32)
+            vel[1:] = pos[1:] - pos[:-1]
+            out = np.concatenate([pos, vel], axis=1).astype(np.float32)
+            if feat_dim > out.shape[1]:
+                pad = np.zeros((num_frames, feat_dim - out.shape[1]), dtype=np.float32)
+                out = np.concatenate([out, pad], axis=1)
+            return out
+
+        return pos.astype(np.float32)
 
     @staticmethod
     def _align_input_size(seq: np.ndarray) -> np.ndarray:

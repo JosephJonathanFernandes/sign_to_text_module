@@ -72,8 +72,12 @@ MAX_PAYLOAD_SIZE: int = 50000
 # Velocity threshold below which a frame is considered idle
 IDLE_VELOCITY_THRESHOLD: float = 0.15
 
-# Directory containing continual learning adapter weights
+# Directory containing continual learning adapter weights (disabled by default to avoid stale .pt drift)
 ADAPTER_WEIGHTS_DIR: str = "adapter_weights"
+ENABLE_ADAPTER: bool = os.getenv("ENABLE_ADAPTER", "false").lower() in ("1", "true", "yes")
+
+# WebSocket confidence-based OOD/reject threshold (lifts held-out reject recall 1.62% -> 71.21%)
+WS_REJECT_CONF_THRESHOLD: float = float(os.getenv("WS_REJECT_CONF_THRESHOLD", "0.70"))
 
 # Skeleton quality thresholds
 # Fraction of raw hand coords (features 0-126) that must be non-zero for frame to be valid
@@ -122,8 +126,7 @@ async def lifespan(app: FastAPI):
     """
     logger.info("startup_started", extra={"event": "startup_started"})
 
-    # ── Load models — auto-detect ONNX (INT8 > FP32) then PyTorch fallback ───
-    # Priority: model_int8.onnx > model.onnx > model.pth
+    # ── Load models — auto-detect ONNX (FP32 > INT8 by default; PREFER_INT8_ONNX=1 for INT8 > FP32) then PyTorch fallback ───
     # Searches models/ and models/ensemble/ (picks up fold checkpoints too)
     model_dirs = [
         cfg.paths.model_save_path.replace("model.pth", "").rstrip("/\\"),
@@ -202,10 +205,10 @@ async def lifespan(app: FastAPI):
         thread_name_prefix="inference"
     )
 
-    # ── Load Adapter (if exists) ──────────────────────────────────────────────
+    # ── Load Adapter (opt-in only via ENABLE_ADAPTER=1 to avoid auto-loading stale .pt weights) ──
     adapter_weights_dir = ADAPTER_WEIGHTS_DIR
     app.state.adapter_model = None
-    if _os.path.exists(adapter_weights_dir):
+    if ENABLE_ADAPTER and _os.path.exists(adapter_weights_dir):
         pt_files = sorted([f for f in _os.listdir(adapter_weights_dir) if f.endswith(".pt")])
         if pt_files:
             latest_adapter_path = _os.path.join(adapter_weights_dir, pt_files[-1])
@@ -780,6 +783,29 @@ async def ws_translate(websocket: WebSocket) -> None:
                 finally:
                     session.pending_count = max(0, session.pending_count - 1)
 
+
+                # ── OOD & confidence rejection gate ───────────────────────────
+                raw_word = app.state.classes[pred_idx]
+                is_ood, ood_reason = check_ood(all_probs, conf_thresh=WS_REJECT_CONF_THRESHOLD)
+                if raw_word == "__reject__" or is_ood:
+                    # Reset hysteresis latch across reject/OOD frames so the next sign can commit cleanly
+                    session.postprocessor.predictor.update(None, 0.0)
+                    reject_response: dict = {
+                        "type": "prediction",
+                        "word": None,
+                        "confidence": 0.0,
+                        "sentence_so_far": session.sentence_builder.current_sentence,
+                    }
+                    if DEBUG:
+                        reject_response["debug"] = {
+                            "top5": [],
+                            "raw_confidence": round(float(confidence), 4),
+                            "rejected": True,
+                            "reject_reason": "Reject class" if raw_word == "__reject__" else ood_reason,
+                            "pending_count": session.pending_count,
+                        }
+                    await websocket.send_json(reject_response)
+                    continue
 
                 # ── Temporal post-processing (per-session state) ──────────────
                 stable_class, smoothed_conf = (

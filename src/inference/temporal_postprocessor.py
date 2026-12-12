@@ -171,7 +171,13 @@ class StablePredictor:
         candidate_count (int): How many consecutive frames voting for candidate
     """
     
-    def __init__(self, patience: int = 3, delta: float = 0.1):
+    def __init__(
+        self,
+        patience: int = 3,
+        delta: float = 0.1,
+        confidence_decay: float = 0.95,
+        reject_class: Optional[int] = None,
+    ):
         """
         Initialize the stable predictor.
         
@@ -180,6 +186,11 @@ class StablePredictor:
                           Default: 3. Higher = more stable but slower to adapt.
             delta (float): Confidence margin for hysteresis (0-1).
                           Default: 0.1. Higher = harder to switch classes.
+            confidence_decay (float): Multiplicative per-frame decay applied to
+                          current_confidence while a candidate challenges the latch,
+                          preventing permanent 0.98 confidence lock-in. Default: 0.95.
+            reject_class (int, optional): Class index representing __reject__/idle.
+                          When encountered (or when pred_class is None), resets the latch.
         
         Raises:
             ValueError: If parameters are out of valid ranges.
@@ -188,9 +199,13 @@ class StablePredictor:
             raise ValueError(f"patience must be >= 1, got {patience}")
         if not (0 <= delta <= 1):
             raise ValueError(f"delta must be in [0, 1], got {delta}")
+        if not (0 < confidence_decay <= 1.0):
+            raise ValueError(f"confidence_decay must be in (0, 1], got {confidence_decay}")
         
         self.patience = patience
         self.delta = delta
+        self.confidence_decay = float(confidence_decay)
+        self.reject_class = reject_class
         
         # State: initialized to None (no prediction yet)
         self.current_class = None
@@ -198,20 +213,25 @@ class StablePredictor:
         self.candidate_class = None
         self.candidate_count = 0
     
-    def update(self, pred_class: int, confidence: float) -> Optional[int]:
+    def update(self, pred_class: Optional[int], confidence: float) -> Optional[int]:
         """
         Update predictor with new frame's prediction and return stable class.
         
         Args:
-            pred_class (int): Predicted class index (from argmax of probabilities)
+            pred_class (int or None): Predicted class index (from argmax of probabilities),
+                                      or None to signal rejection/idle and reset the latch.
             confidence (float): Confidence of that prediction (0-1, typically max prob)
         
         Returns:
-            int or None: Stable predicted class, or None if not yet initialized.
+            int or None: Stable predicted class, or None if rejected/not yet initialized.
         
         Raises:
             ValueError: If confidence not in [0, 1] or pred_class is negative.
         """
+        if pred_class is None:
+            self.reset()
+            return None
+
         if not isinstance(pred_class, (int, np.integer)) or pred_class < 0:
             raise ValueError(f"pred_class must be non-negative int, got {pred_class}")
         if not (0 <= confidence <= 1):
@@ -219,6 +239,11 @@ class StablePredictor:
         
         pred_class = int(pred_class)
         confidence = float(confidence)
+
+        # Reset hysteresis latch on explicit reject class so transitions don't stay locked
+        if self.reject_class is not None and pred_class == self.reject_class:
+            self.reset()
+            return None
         
         # First prediction ever
         if self.current_class is None:
@@ -226,12 +251,16 @@ class StablePredictor:
             self.current_confidence = confidence
             return self.current_class
         
-        # If same as current, reset candidate counter
+        # If same as current, refresh current confidence and reset candidate counter
         if pred_class == self.current_class:
+            self.current_confidence = confidence
             self.candidate_class = None
             self.candidate_count = 0
             return self.current_class
         
+        # Decay latched confidence while challenged so high-confidence signs cannot permanently lock at 0.98
+        self.current_confidence *= self.confidence_decay
+
         # If same as candidate, increment counter
         if pred_class == self.candidate_class:
             self.candidate_count += 1

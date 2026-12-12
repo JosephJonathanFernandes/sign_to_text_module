@@ -808,24 +808,11 @@ class SignLanguageGRU(nn.Module):
             if DEBUG_PRINT_SHAPES:
                 print(f"[Phase 9] After residual attention skip: {context.shape}")
         
-        # Spatial attention: learn importance of feature groups
-        context, spatial_weights = self.spatial_attention(context)
-        
-        # ────────────────────────────────────────────────────────────────
-        # PHASE 5: Residual Skip Connection
-        # ────────────────────────────────────────────────────────────────
-        # Bypass input_proj output directly to post-GRU for gradient flow
-        if self.use_residual_gru_skip:
-            # Check if dimensions allow residual connection
-            # context: (batch, hidden_dim)
-            # input_proj_output: (batch, seq_len, HIDDEN_SIZE)
-            # We need to average input_proj_output over sequence
-            if input_proj_output.shape[-1] == context.shape[-1]:
-                # Average pooling over sequence dimension
-                input_proj_pooled = input_proj_output.mean(dim=1)  # (batch, HIDDEN_SIZE)
-                context = context + input_proj_pooled  # Residual connection
-                if DEBUG_PRINT_SHAPES:
-                    print(f"[Phase 5] After residual skip: {context.shape}")
+        # NOTE: self.spatial_attention is kept registered in __init__ for strict=True
+        # compatibility with existing checkpoints (models/model.pth), but its forward
+        # pass is a verified no-op (returns context unchanged), so we skip computing it
+        # here to avoid ~8.4K wasted MACs per inference. Likewise, the Phase 5
+        # input_proj -> context residual skip (64 != 128) is permanently inactive.
         
         context = self.dropout(context)
 

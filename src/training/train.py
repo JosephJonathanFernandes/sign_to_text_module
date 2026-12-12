@@ -475,7 +475,7 @@ class _BalancedAugSubset(torch.utils.data.Dataset):
         real_idx = self.balanced_indices[idx]
         fpath, label, weight, domain_idx = self.parent.samples[real_idx]
         
-        if getattr(self.parent, 'use_hdf5', False):
+        if getattr(self.parent, 'use_hdf5', False) and real_idx < getattr(self.parent, 'num_hdf5_samples', 0):
             self.parent._ensure_open()
             seq = self.parent.h5["features"][real_idx].copy()
         else:
@@ -506,7 +506,7 @@ class _PlainSubset(torch.utils.data.Dataset):
         real_idx = self.indices[idx]
         fpath, label, weight, domain_idx = self.parent.samples[real_idx]
         
-        if getattr(self.parent, 'use_hdf5', False):
+        if getattr(self.parent, 'use_hdf5', False) and real_idx < getattr(self.parent, 'num_hdf5_samples', 0):
             self.parent._ensure_open()
             seq = self.parent.h5["features"][real_idx].copy()
         else:
@@ -555,9 +555,10 @@ def train_one_epoch(
 
         # Apply Mixup or CutMix if enabled
         if use_mixup and USE_MIXUP and np.random.rand() < MIXUP_PROB:
-            # Mixup: interpolate random training pairs
+            # Mixup: interpolate random training pairs (pass proximity=None so
+            # SignLanguageGRU extracts mixed_x[:, :, PROXIMITY_INDEX] consistently)
             mixed_x, y_a, y_b, lam = mixup_data(sequences, labels, alpha=MIXUP_ALPHA)
-            outputs = model(mixed_x, proximity=proximity, lambda_val=lambda_val)
+            outputs = model(mixed_x, proximity=None, lambda_val=lambda_val)
             sign_logits = outputs["sign_logits"]
             # Per-sample losses (reduction='none')
             loss_a = criterion(sign_logits, y_a)
