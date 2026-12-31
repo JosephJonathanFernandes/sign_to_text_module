@@ -18,6 +18,13 @@ This repository is the real-time isolated sign recognition service within the **
 | Sign-to-Text Module | [`sign_to_text_module`](https://github.com/JosephJonathanFernandes/sign_to_text_module) | Canonical 301-class MediaPipe + `SignLanguageGRU` ONNX/FastAPI inference service |
 | FYP Documentation & Integrated Stack | [`FYP_DOCS`](https://github.com/JosephJonathanFernandes/FYP_DOCS) | Semester 7–8 reports, viva materials, and integrated Next.js / CTC snapshot |
 
+### Download Pretrained Checkpoint
+
+```bash
+mkdir -p models
+gh release download v2.0.0-final --repo JosephJonathanFernandes/sign_to_text_module --pattern "model.pth" --dir models
+```
+
 ## 🚀 Features
 
 - **Massive Scale:** Supports robust classification across **300 distinct Indian Sign Language gestures** using over 93,000 real-world recorded sequences.
