@@ -9,6 +9,15 @@ A real-time Indian Sign Language (ISL) recognition system. This module extracts 
 
 This project is part of a Final Year Project (FYP) focused on low-latency, real-time edge inference for sign language translation.
 
+## Vāksetu system
+
+This repository is the real-time isolated sign recognition service within the **Vāksetu** Indian Sign Language (ISL) assistive learning platform:
+
+| Component | Repository | Role |
+| --- | --- | --- |
+| Sign-to-Text Module | [`sign_to_text_module`](https://github.com/JosephJonathanFernandes/sign_to_text_module) | Canonical 301-class MediaPipe + `SignLanguageGRU` ONNX/FastAPI inference service |
+| FYP Documentation & Integrated Stack | [`FYP_DOCS`](https://github.com/JosephJonathanFernandes/FYP_DOCS) | Semester 7–8 reports, viva materials, and integrated Next.js / CTC snapshot |
+
 ## 🚀 Features
 
 - **Massive Scale:** Supports robust classification across **300 distinct Indian Sign Language gestures** using over 93,000 real-world recorded sequences.
