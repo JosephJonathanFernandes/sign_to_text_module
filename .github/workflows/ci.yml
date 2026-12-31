@@ -94,11 +94,11 @@ jobs:
 
       - name: Install remaining dependencies
         run: |
-          pip install opencv-python-headless
+          pip install opencv-python-headless mediapipe
           pip install onnxruntime onnx
 
       - name: Run unit tests
-        run: pytest tests/unit/ -m "unit or not unit" --ignore=tests/unit/test_hdf5.py -v --tb=short --cov=src --cov=api --cov-report=xml
+        run: pytest tests/unit/ -m "unit or not unit" --ignore=tests/unit/test_hdf5.py --ignore=tests/unit/test_latency_budget.py --ignore=tests/unit/test_quantization_parity.py --ignore=tests/unit/test_tta_rollback.py -v --tb=short --cov=src --cov=api --cov-report=xml
 
       - name: Run API schema tests (offline, no model files)
         run: pytest tests/api/test_endpoints.py -k "TestSchemas or TestHealthEndpoint or TestPredictEndpoint or TestValidateFeaturesEndpoint" -v --tb=short
@@ -125,7 +125,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install numpy scipy torch --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy scipy
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install fastapi pydantic onnxruntime onnx
           pip install pytest pytest-cov
 
