@@ -1,0 +1,216 @@
+Loading models...
+Loading dataset...
+[Dataset] HDF5 loaded: 89883 samples, 300 classes, 4 domains (augment=False)
+[Dataset] Hybrid Loading: Scanning supplementary roots...
+[Dataset] Hybrid Load Complete: Total 93798 samples (HDF5: 89883, NPY: 3915)
+
+--- 1. Pipeline Verification ---
+Loaded 93798 total dataset samples.
+__reject__ class index: 300
+Filtered to VAL ONLY. Now 27754 samples.
+Test set (natural distribution) includes 27754 samples.
+Of these, 26580 are valid signs and 1174 are __reject__ samples.
+
+Evaluating test set...
+
+==================================================
+GNN Tensor Transition Shapes:
+  Input features:     torch.Size([1, 20, 506])
+  Extracted Nodes:    torch.Size([1, 20, 2, 21, 3])
+  Adjacency Matrix:   torch.Size([21, 21])
+  GCN Node Features:  torch.Size([20, 21, 3])
+  Pooled Embedding:   torch.Size([20, 8])
+  Combined Hands:     torch.Size([20, 16])
+==================================================
+
+Processed 500 samples...
+Processed 1000 samples...
+Processed 1500 samples...
+Processed 2000 samples...
+Processed 2500 samples...
+Processed 3000 samples...
+Processed 3500 samples...
+Processed 4000 samples...
+Processed 4500 samples...
+Processed 5000 samples...
+Processed 5500 samples...
+Processed 6000 samples...
+Processed 6500 samples...
+Processed 7000 samples...
+Processed 7500 samples...
+Processed 8000 samples...
+Processed 8500 samples...
+Processed 9000 samples...
+Processed 9500 samples...
+Processed 10000 samples...
+Processed 10500 samples...
+Processed 11000 samples...
+Processed 11500 samples...
+Processed 12000 samples...
+Processed 12500 samples...
+Processed 13000 samples...
+Processed 13500 samples...
+Processed 14000 samples...
+Processed 14500 samples...
+Processed 15000 samples...
+Processed 15500 samples...
+Processed 16000 samples...
+Processed 16500 samples...
+Processed 17000 samples...
+Processed 17500 samples...
+Processed 18000 samples...
+Processed 18500 samples...
+Processed 19000 samples...
+Processed 19500 samples...
+Processed 20000 samples...
+Processed 20500 samples...
+Processed 21000 samples...
+Processed 21500 samples...
+Processed 22000 samples...
+Processed 22500 samples...
+Processed 23000 samples...
+Processed 23500 samples...
+Processed 24000 samples...
+Processed 24500 samples...
+Processed 25000 samples...
+Processed 25500 samples...
+Processed 26000 samples...
+Processed 26500 samples...
+Processed 27000 samples...
+Processed 27500 samples...
+
+--- 2. Overall Classification Metrics ---
+Overall Accuracy: 0.9474
+Macro Precision: 0.9539
+Macro Recall: 0.9736
+Macro F1: 0.9610
+Weighted F1: 0.9403
+
+--- 3. __reject__ Metrics ---
+Precision: 0.6889
+Recall:    0.2905
+F1-score:  0.4086
+Support:   1174.0
+True Positives (TP): 341
+False Positives (FP): 154 (Valid signs incorrectly rejected)
+False Negatives (FN): 833 (Reject samples incorrectly accepted as valid signs)
+
+--- 4. Per-category Reject Analysis ---
+cheap               : Recall 37.31% (25/67)
+daily_activities    : Recall 34.62% (18/52)
+dirty               : Recall 28.57% (14/49)
+empty_scene         : Recall 13.11% (8/61)
+good                : Recall 45.00% (9/20)
+good_afternoon      : Recall 26.09% (6/23)
+good_evening        : Recall 51.61% (16/31)
+good_morning        : Recall 28.57% (8/28)
+good_night          : Recall 50.00% (10/20)
+hard                : Recall 12.28% (7/57)
+idle                : Recall 24.29% (17/70)
+incomplete_signs    : Recall 22.81% (13/57)
+long                : Recall 19.61% (10/51)
+miscellanous        : Recall 47.37% (27/57)
+new                 : Recall 12.16% (9/74)
+nice                : Recall 7.50% (3/40)
+other_people        : Recall 37.88% (25/66)
+random_hand_movement: Recall 71.19% (42/59)
+strong              : Recall 17.86% (10/56)
+tall                : Recall 15.00% (9/60)
+thank_you           : Recall 45.28% (24/53)
+tracking_failure    : Recall 22.73% (15/66)
+transitions         : Recall 28.07% (16/57)
+
+--- 5. Per-domain Analysis ---
+[webcam]
+  Signs Acc:  97.80% (25729/26308)
+  Reject Acc: 30.17% (328/1087)
+[MVI]
+  Signs Acc:  81.99% (223/272)
+  Reject Acc: 10.20% (5/49)
+[cvae_0035.npy]
+  Reject Acc: 0.00% (0/1)
+[cvae_0048.npy]
+  Reject Acc: 100.00% (1/1)
+[cvae_0068.npy]
+  Reject Acc: 0.00% (0/1)
+[cvae_0113.npy]
+  Reject Acc: 0.00% (0/1)
+[cvae_0126.npy]
+  Reject Acc: 0.00% (0/1)
+[cvae_0178.npy]
+  Reject Acc: 0.00% (0/1)
+[cvae_0179.npy]
+  Reject Acc: 0.00% (0/1)
+[cvae_0201.npy]
+  Reject Acc: 0.00% (0/1)
+[cvae_0224.npy]
+  Reject Acc: 0.00% (0/1)
+[cvae_0246.npy]
+  Reject Acc: 0.00% (0/1)
+[cvae_0295.npy]
+  Reject Acc: 0.00% (0/1)
+[cvae_0299.npy]
+  Reject Acc: 0.00% (0/1)
+[unknown]
+  Reject Acc: 25.00% (6/24)
+[cvae_0006.npy]
+  Reject Acc: 0.00% (0/1)
+[cvae_0047.npy]
+  Reject Acc: 100.00% (1/1)
+
+--- 6. Confusion Matrix & Error Analysis ---
+
+[Top valid signs incorrectly classified as __reject__ (FRR contributors)]
+  1              : 15 times
+  mean           : 11 times
+  ugly           : 8 times
+  poor           : 7 times
+
+[Top valid signs that __reject__ is incorrectly classified as (FAR contributors)]
+  white          : 56 times
+  poor           : 40 times
+  ugly           : 39 times
+  curved         : 31 times
+
+--- 7. Top Misclassifications Involving __reject__ ---
+Saving to diagrams/misclassified_rejects.txt
+
+--- 8. Confidence Analysis ---
+Valid Signs Confidence:
+  Average: 0.9844
+  Median:  0.9991
+__reject__ Confidence:
+  Average: 0.6969
+  Median:  0.7293
+Saved Confidence Distribution plot to 'diagrams/confidence_distribution.png'
+
+Expected Calibration Error (ECE): 3.64%
+
+--- 9. Threshold Sweep (ROC Analysis for Reject) ---
+Sweeping probability threshold for accepting a sign (rejecting if below threshold or predicted as reject)
+Threshold  | Precision  | Recall     | FAR        | FRR       
+------------------------------------------------------------
+0.2        | 0.6889     | 0.2905     | 3.0559%    | 0.5794%   
+0.3        | 0.6889     | 0.2905     | 3.0559%    | 0.5794%   
+0.4        | 0.6889     | 0.2905     | 3.0559%    | 0.5794%   
+0.5        | 0.6792     | 0.3066     | 2.9900%    | 0.6396%   
+0.6        | 0.5787     | 0.3603     | 2.7791%    | 1.1588%   
+0.7        | 0.4591     | 0.4779     | 2.3104%    | 2.4868%   
+0.8        | 0.4510     | 0.5375     | 2.0603%    | 2.8894%   
+0.9        | 0.4555     | 0.6278     | 1.6720%    | 3.3145%   
+
+--- 10. Synthetic Stress Test ---
+WARNING: This tests purely synthetic corruptions (Gaussian noise, temporal shuffling).
+These are OUTSIDE the training distribution and evaluate algorithmic stability, not real-world deployment performance.
+
+--- EXPERIMENT: Gaussian Noise Degradation Curve ---
+Gaussian Noise 0.01: 96.80%
+Gaussian Noise 0.03: 96.80%
+
+--- EXPERIMENT: Landmark Dropout Degradation Curve ---
+Landmark Dropout 0.1: 90.80%
+Landmark Dropout 0.2: 80.80%
+
+Synthetic OOD (Pure Noise/Shuffling):
+Synthetic OOD Rejection Rate: 1.40%
+Synthetic FAR (Accepted OOD as valid): 98.60%

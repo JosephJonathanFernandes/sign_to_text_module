@@ -1,0 +1,133 @@
+{
+  "export_notes": [
+    "Exported cleanly with torch.onnx.export(..., opset_version=17, dynamo=False) using dummy batch=2."
+  ],
+  "root_cause_of_old_onnx_bug": "Shipped models/model.onnx was exported with PyTorch 2.10 default dynamo=True (opset 18), which (1) ignored legacy dynamic_axes on internal view/reshape ops (baking batch=1 into node_view_4={1,20,4,32}), (2) split weights into model.onnx + model.onnx.data, and (3) introduced a 2.06 max logit error in opset-18 lowering that dropped val accuracy from 93.37% to 87.77%. Exporting with dynamo=False, opset_version=17, and dummy batch=2 restores exact numerical parity and true dynamic batching.",
+  "opset_imports": {
+    "ai.onnx": 17
+  },
+  "dynamic_batch_verification": {
+    "batch_1": {
+      "shape": [
+        1,
+        301
+      ],
+      "max_abs_logit_diff": 9.5367431640625e-06
+    },
+    "batch_4": {
+      "shape": [
+        4,
+        301
+      ],
+      "max_abs_logit_diff": 3.24249267578125e-05
+    },
+    "batch_64": {
+      "shape": [
+        64,
+        301
+      ],
+      "max_abs_logit_diff": 8.7738037109375e-05
+    },
+    "batch_128": {
+      "shape": [
+        128,
+        301
+      ],
+      "max_abs_logit_diff": 8.392333984375e-05
+    }
+  },
+  "disk_sizes": {
+    "opset17_fp32_bytes": 1467696,
+    "opset17_fp32_mb": 1.4,
+    "opset17_int8_bytes": 1040989,
+    "opset17_int8_mb": 0.993,
+    "int8_vs_fp32_ratio": 0.7093,
+    "int8_vs_fp32_reduction_pct": 29.07
+  },
+  "val_parity_and_accuracy_28139": {
+    "pytorch_reference_acc_301_pct": 93.37,
+    "opset17_fp32": {
+      "eval_batch_size": 128,
+      "eval_sec": 63.95,
+      "max_abs_logit_diff_vs_pytorch": 0.0001201629638671875,
+      "mean_abs_logit_diff_vs_pytorch": 2.034672206718824e-06,
+      "prediction_agreement_with_pytorch_pct": 100.0,
+      "overall_acc_301_pct": 93.37,
+      "overall_acc_301_raw": 0.9336508049326556,
+      "signs_only_acc_300_pct": 97.36,
+      "macro_precision_301_pct": 93.96,
+      "macro_recall_301_pct": 97.04,
+      "macro_f1_301_pct": 95.06,
+      "signs_only_macro_f1_300_pct": 97.19,
+      "reject_precision_pct": 95.0,
+      "reject_recall_pct": 1.62,
+      "reject_f1_pct": 3.18,
+      "reject_tp": 19,
+      "reject_fp": 1,
+      "reject_fn": 1155
+    },
+    "opset17_int8": {
+      "eval_batch_size": 128,
+      "eval_sec": 65.05,
+      "max_abs_logit_diff_vs_pytorch": 19.281110763549805,
+      "mean_abs_logit_diff_vs_pytorch": 0.28996628522872925,
+      "prediction_agreement_with_pytorch_pct": 97.9139,
+      "overall_acc_301_pct": 93.0,
+      "overall_acc_301_raw": 0.9299904047762891,
+      "signs_only_acc_300_pct": 96.96,
+      "macro_precision_301_pct": 93.67,
+      "macro_recall_301_pct": 96.64,
+      "macro_f1_301_pct": 94.71,
+      "signs_only_macro_f1_300_pct": 96.8,
+      "reject_precision_pct": 92.31,
+      "reject_recall_pct": 2.04,
+      "reject_f1_pct": 4.0,
+      "reject_tp": 24,
+      "reject_fp": 2,
+      "reject_fn": 1150
+    }
+  },
+  "latency_n1000_warmup50": {
+    "opset17_fp32_ort_auto": {
+      "n": 1000,
+      "mean_ms": 2.4742,
+      "median_ms": 2.366,
+      "p95_ms": 2.906,
+      "p99_ms": 5.3066,
+      "std_ms": 0.6321,
+      "min_ms": 1.7985,
+      "fps_from_mean": 404.17
+    },
+    "opset17_fp32_1_thread": {
+      "n": 1000,
+      "mean_ms": 1.8701,
+      "median_ms": 1.6577,
+      "p95_ms": 2.7107,
+      "p99_ms": 3.3227,
+      "std_ms": 0.46,
+      "min_ms": 1.147,
+      "fps_from_mean": 534.73
+    },
+    "opset17_int8_ort_auto": {
+      "n": 1000,
+      "mean_ms": 2.9729,
+      "median_ms": 2.9568,
+      "p95_ms": 3.5439,
+      "p99_ms": 4.7363,
+      "std_ms": 0.4161,
+      "min_ms": 2.0772,
+      "fps_from_mean": 336.37
+    },
+    "opset17_int8_1_thread": {
+      "n": 1000,
+      "mean_ms": 3.4944,
+      "median_ms": 3.1516,
+      "p95_ms": 4.9023,
+      "p99_ms": 5.3524,
+      "std_ms": 0.7111,
+      "min_ms": 2.6712,
+      "fps_from_mean": 286.17
+    }
+  },
+  "elapsed_sec": 151.65
+}

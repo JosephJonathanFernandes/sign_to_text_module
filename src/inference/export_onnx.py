@@ -84,19 +84,21 @@ def export_to_onnx(
     *,
     seq_len: int = 20,
     feature_dim: int = 506,
-    opset_version: int = 18,
+    opset_version: int = 17,
     device: str = "cpu",
     verbose: bool = False,
 ) -> dict[str, Any]:
-    """Export PyTorch model to ONNX with dynamic axes."""
+    """Export PyTorch model to self-contained ONNX with dynamic batch axis.
+
+    Uses the legacy TorchScript exporter (dynamo=False, opset_version=17) and
+    dummy batch_size=2 to avoid PyTorch 2.x dynamo opset-18 GRU decomposition
+    drift (-5.60 pp) and static batch=1 constant-folding.
+    """
     os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
 
-    if opset_version < 18:
-        print(f"[WARN] opset_version={opset_version} is too low for the installed exporter; using 18 instead.")
-        opset_version = 18
-
-    dummy_input = torch.randn(1, seq_len, feature_dim, dtype=torch.float32, device=device)
-    dummy_proximity = torch.randn(1, seq_len, dtype=torch.float32, device=device)
+    dummy_batch = 2
+    dummy_input = torch.randn(dummy_batch, seq_len, feature_dim, dtype=torch.float32, device=device)
+    dummy_proximity = torch.randn(dummy_batch, seq_len, dtype=torch.float32, device=device)
 
     class ONNXExportWrapper(torch.nn.Module):
         def __init__(self, base_model):
@@ -113,10 +115,7 @@ def export_to_onnx(
     wrapped_model.eval()
 
     try:
-        torch.onnx.export(
-            wrapped_model,
-            (dummy_input, dummy_proximity),
-            output_path,
+        export_kwargs = dict(
             input_names=["input_seq", "proximity"],
             output_names=["logits"],
             dynamic_axes={
@@ -128,6 +127,21 @@ def export_to_onnx(
             do_constant_folding=True,
             verbose=verbose,
         )
+        try:
+            torch.onnx.export(
+                wrapped_model,
+                (dummy_input, dummy_proximity),
+                output_path,
+                dynamo=False,
+                **export_kwargs,
+            )
+        except TypeError:
+            torch.onnx.export(
+                wrapped_model,
+                (dummy_input, dummy_proximity),
+                output_path,
+                **export_kwargs,
+            )
     except Exception as e:
         raise RuntimeError(f"ONNX export failed: {str(e)}") from e
 

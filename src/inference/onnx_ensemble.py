@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 _ONNX_FP32_SUFFIXES = ("_fp32", "_float32", "_fp")
 _ONNX_INT8_SUFFIXES = ("_int8", "_quantized", "_int8_quantized")
-_SKIP_DIR_NAMES = {"venv", ".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".idea", ".vscode"}
+_SKIP_DIR_NAMES = {"venv", ".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".idea", ".vscode", "backup"}
 
 
 class EnsembleModel:
@@ -36,8 +36,13 @@ class EnsembleModel:
         self.is_pytorch = model_type == "pytorch"
         self.is_onnx = model_type == "onnx"
 
+    def __call__(self, tensor: torch.Tensor, proximity: Optional[torch.Tensor] = None) -> torch.Tensor:
+        """Allow EnsembleModel to be invoked like a PyTorch nn.Module (returns (1, C) tensor)."""
+        logits = self.infer(tensor, proximity)
+        return torch.from_numpy(logits).unsqueeze(0).to(tensor.device)
+
     def infer(self, tensor: torch.Tensor, proximity: Optional[torch.Tensor] = None) -> np.ndarray:
-        """Run inference and return logits as numpy array."""
+        """Run inference and return logits / log-probabilities as 1D numpy array."""
         if self.is_pytorch:
             return self._infer_pytorch(tensor, proximity)
         elif self.is_onnx:
@@ -54,7 +59,7 @@ class EnsembleModel:
         return logits.cpu().detach().numpy()[0]
 
     def _infer_onnx(self, tensor: torch.Tensor, proximity: Optional[torch.Tensor] = None) -> np.ndarray:
-        """ONNX inference."""
+        """ONNX inference returning exact log-probabilities (softmax-invertible without distortion)."""
         input_seq = tensor.cpu().numpy().astype(np.float32)
         if proximity is not None:
             prox_np = proximity.cpu().numpy().astype(np.float32)
@@ -62,13 +67,12 @@ class EnsembleModel:
             prox_np = np.zeros((input_seq.shape[0], input_seq.shape[1]), dtype=np.float32)
 
         probs = self.model(input_seq, prox_np)
-
-        from scipy.special import logit
-
-        eps = 1e-7
-        probs = np.clip(probs, eps, 1 - eps)
-        logits = logit(probs)
-        return logits[0]
+        # ONNXModelWrapper returns multi-class softmax probabilities.
+        # Use natural log (the exact inverse of multi-class softmax up to a constant)
+        # instead of binary scipy.special.logit(p), which warps multi-class confidence.
+        probs = np.clip(probs, 1e-12, 1.0)
+        log_probs = np.log(probs).astype(np.float32)
+        return log_probs[0]
 
 
 def load_onnx_model(
@@ -102,12 +106,19 @@ def _normalize_model_family(filename: str) -> str:
 
 
 def _artifact_priority(filename: str) -> tuple[int, str]:
-    """Lower is better: ONNX FP32 -> ONNX INT8 -> PyTorch."""
+    """Artifact load priority.
+
+    By default prefers ONNX FP32 -> ONNX INT8 -> PyTorch (opset-17 FP32 is faster
+    and higher-accuracy at batch=1 on CPU). Set PREFER_INT8_ONNX=1 to prefer
+    ONNX INT8 -> ONNX FP32 -> PyTorch for minimal disk/RAM footprint.
+    """
+    prefer_int8 = os.environ.get("PREFER_INT8_ONNX", "0").strip().lower() in ("1", "true", "yes")
     lower = filename.lower()
     if lower.endswith(".onnx"):
-        if any(lower.endswith(f"{suffix}.onnx") for suffix in _ONNX_INT8_SUFFIXES):
-            return (1, lower)
-        return (0, lower)
+        is_int8 = any(lower.endswith(f"{suffix}.onnx") for suffix in _ONNX_INT8_SUFFIXES)
+        if prefer_int8:
+            return (0 if is_int8 else 1, lower)
+        return (1 if is_int8 else 0, lower)
     if lower.endswith(".pth"):
         return (2, lower)
     return (99, lower)

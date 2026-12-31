@@ -105,30 +105,25 @@ def main():
     neg_root_p1 = os.path.join(os.path.dirname(cfg.paths.processed_dir), "processed_negatives")
     full_ds = ISLDataset(augment=False, neg_root=neg_root_p1)
     
-    # Extract labels for stratified split
-    if getattr(full_ds, 'use_hdf5', False):
-        full_ds._ensure_open()
-        labels = np.array(full_ds.h5["labels"])
-    else:
-        labels = np.array([s[1] for s in full_ds.samples])
+    # Always read labels from full_ds.samples so hybrid NPY __reject__ clips are included
+    labels = np.array([int(s[1]) for s in full_ds.samples], dtype=np.int64)
     
     print("[Continuous] Splitting base dataset into train/val...")
     train_idx, val_idx = _disjoint_stratified_split(
-        full_ds.samples if not getattr(full_ds, 'use_hdf5', False) else None,
+        full_ds.samples,
         labels,
         cfg.training.val_split,
         cfg.training.random_seed,
     )
     
-    print("[Continuous] Generating synthetic transition dataset...")
-    transitions = generate_transition_dataset(full_ds)
+    print("[Continuous] Generating leak-free synthetic transition datasets per split...")
+    from src.config.continuous_signing import TRANSITION_SAMPLES_PER_CLASS
+    train_spc = max(1, int(round(TRANSITION_SAMPLES_PER_CLASS * (1.0 - cfg.training.val_split))))
+    val_spc = max(1, TRANSITION_SAMPLES_PER_CLASS - train_spc)
+    train_transitions = generate_transition_dataset(full_ds, allowed_indices=train_idx, samples_per_class=train_spc)
+    val_transitions = generate_transition_dataset(full_ds, allowed_indices=val_idx, samples_per_class=val_spc)
     
-    print(f"[Continuous] Generated {len(transitions)} transition samples.")
-    
-    # Split transitions into train and val
-    trans_split = int(len(transitions) * (1 - cfg.training.val_split))
-    train_transitions = transitions[:trans_split]
-    val_transitions = transitions[trans_split:]
+    print(f"[Continuous] Generated {len(train_transitions)} train + {len(val_transitions)} val transition samples.")
     
     # Check if a new class was added for reject
     reject_idx = full_ds.class_to_idx.get("__reject__", full_ds.num_classes)
@@ -150,12 +145,14 @@ def main():
         num_workers=0
     )
     
-    # Compute inverse frequency class weights to handle imbalance (including transitions)
+    # Compute inverse frequency class weights with explicit reject_idx boost
     all_train_labels = np.concatenate([
         labels[train_idx],
-        np.array([lbl for _, lbl in train_transitions])
+        np.array([lbl for _, lbl in train_transitions], dtype=np.int64)
     ])
-    class_weights = _compute_inverse_class_weights(all_train_labels, num_classes)
+    class_weights = _compute_inverse_class_weights(
+        all_train_labels, num_classes, reject_idx=reject_idx, reject_multiplier=50.0
+    )
     
     classes_list = full_ds.classes.copy()
     if reject_idx == full_ds.num_classes:

@@ -54,8 +54,8 @@ class GrammarCorrector:
         'help', 'learn', 'read', 'watch', 'write', 'teach',
     }
     
-    # Singular pronouns
-    SINGULAR_PRONOUNS = {'i', 'he', 'she', 'it'}
+    # Third-person singular pronouns (take -s verb forms: he/she/it goes, has, is)
+    SINGULAR_PRONOUNS = {'he', 'she', 'it'}
     
     # Plural pronouns
     PLURAL_PRONOUNS = {'we', 'they', 'you'}
@@ -112,14 +112,21 @@ class GrammarCorrector:
             current = corrected[i].lower()
             next_word = corrected[i + 1].lower()
             
-            # Check if current is a singular pronoun
+            # Check if current is a third-person singular pronoun
             if current in self.SINGULAR_PRONOUNS:
-                # i, he, she, it → singular forms
+                # he, she, it → singular forms
                 if next_word in verb_map:
                     corrected[i + 1] = verb_map[next_word]
-                elif next_word == 'am' and current != 'i':
+                elif next_word == 'am':
                     # am → is for he/she/it
                     corrected[i + 1] = 'is'
+            elif current == 'i':
+                # First-person singular 'I' takes base/plural verb forms and 'am'
+                reverse_map = {v: k for k, v in verb_map.items()}
+                if next_word in {'is', 'are'}:
+                    corrected[i + 1] = 'am'
+                elif next_word in reverse_map:
+                    corrected[i + 1] = reverse_map[next_word]
             
             elif current in self.PLURAL_PRONOUNS or current in {'people', 'children', 'men', 'women'}:
                 # we, they, you → plural forms

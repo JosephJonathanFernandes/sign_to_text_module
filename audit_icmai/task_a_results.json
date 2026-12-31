@@ -1,0 +1,142 @@
+{
+  "cosine_similarity_subsets_5060d": {
+    "all_val": {
+      "n": 28139,
+      "n_signs": 26965,
+      "n_reject": 1174,
+      "classes_with_support_301": 301,
+      "classes_with_support_300": 300,
+      "acc_301_pct": 93.37,
+      "macro_f1_301_all_labels_pct": 95.06,
+      "macro_f1_301_present_labels_pct": 95.06,
+      "acc_300_signs_pct": 97.36,
+      "macro_f1_300_all_labels_pct": 97.19,
+      "macro_f1_300_present_labels_pct": 97.19
+    },
+    "cos_sim_ge_0.99": {
+      "n": 14804,
+      "n_signs": 14590,
+      "n_reject": 214,
+      "classes_with_support_301": 301,
+      "classes_with_support_300": 300,
+      "acc_301_pct": 97.65,
+      "macro_f1_301_all_labels_pct": 96.84,
+      "macro_f1_301_present_labels_pct": 96.84,
+      "acc_300_signs_pct": 99.07,
+      "macro_f1_300_all_labels_pct": 98.2,
+      "macro_f1_300_present_labels_pct": 98.2
+    },
+    "cos_sim_lt_0.99": {
+      "n": 13335,
+      "n_signs": 12375,
+      "n_reject": 960,
+      "classes_with_support_301": 300,
+      "classes_with_support_300": 299,
+      "acc_301_pct": 88.61,
+      "macro_f1_301_all_labels_pct": 92.77,
+      "macro_f1_301_present_labels_pct": 93.08,
+      "acc_300_signs_pct": 95.35,
+      "macro_f1_300_all_labels_pct": 96.1,
+      "macro_f1_300_present_labels_pct": 96.42
+    },
+    "cos_sim_lt_0.95": {
+      "n": 9245,
+      "n_signs": 8418,
+      "n_reject": 827,
+      "classes_with_support_301": 296,
+      "classes_with_support_300": 295,
+      "acc_301_pct": 86.12,
+      "macro_f1_301_all_labels_pct": 89.84,
+      "macro_f1_301_present_labels_pct": 91.36,
+      "acc_300_signs_pct": 94.39,
+      "macro_f1_300_all_labels_pct": 94.19,
+      "macro_f1_300_present_labels_pct": 95.79
+    },
+    "cos_sim_lt_0.90": {
+      "n": 5988,
+      "n_signs": 5300,
+      "n_reject": 688,
+      "classes_with_support_301": 267,
+      "classes_with_support_300": 266,
+      "acc_301_pct": 82.8,
+      "macro_f1_301_all_labels_pct": 79.4,
+      "macro_f1_301_present_labels_pct": 89.51,
+      "acc_300_signs_pct": 93.3,
+      "macro_f1_300_all_labels_pct": 84.07,
+      "macro_f1_300_present_labels_pct": 94.82
+    }
+  },
+  "base_stem_disjoint_subsets": {
+    "hdf5_matched_to_npy_count": 89883,
+    "hdf5_total": 89883,
+    "hdf5_matched_pct": 100.0,
+    "val_mapped_count": 28139,
+    "val_total": 28139,
+    "disjoint_stem_strip_aug_merge_mrg_same_class": {
+      "n": 20904,
+      "n_signs": 20126,
+      "n_reject": 778,
+      "classes_with_support_301": 301,
+      "classes_with_support_300": 300,
+      "acc_301_pct": 94.2,
+      "macro_f1_301_all_labels_pct": 94.98,
+      "macro_f1_301_present_labels_pct": 94.98,
+      "acc_300_signs_pct": 97.79,
+      "macro_f1_300_all_labels_pct": 97.18,
+      "macro_f1_300_present_labels_pct": 97.18
+    },
+    "overlapping_stem_strip_aug_merge_mrg_same_class": {
+      "n": 7235,
+      "n_signs": 6839,
+      "n_reject": 396,
+      "classes_with_support_301": 301,
+      "classes_with_support_300": 300,
+      "acc_301_pct": 90.96,
+      "macro_f1_301_all_labels_pct": 94.01,
+      "macro_f1_301_present_labels_pct": 94.01,
+      "acc_300_signs_pct": 96.08,
+      "macro_f1_300_all_labels_pct": 96.87,
+      "macro_f1_300_present_labels_pct": 96.87
+    },
+    "disjoint_stem_strip_aug_merge_mrg_global": {
+      "n": 20688,
+      "n_signs": 19918,
+      "n_reject": 770,
+      "classes_with_support_301": 301,
+      "classes_with_support_300": 300,
+      "acc_301_pct": 94.57,
+      "macro_f1_301_all_labels_pct": 95.15,
+      "macro_f1_301_present_labels_pct": 95.15,
+      "acc_300_signs_pct": 98.18,
+      "macro_f1_300_all_labels_pct": 97.38,
+      "macro_f1_300_present_labels_pct": 97.38
+    },
+    "disjoint_root_clip_id_strip_all_splice_tags_same_class": {
+      "n": 13165,
+      "n_signs": 12852,
+      "n_reject": 313,
+      "classes_with_support_301": 300,
+      "classes_with_support_300": 299,
+      "acc_301_pct": 95.67,
+      "macro_f1_301_all_labels_pct": 93.63,
+      "macro_f1_301_present_labels_pct": 93.94,
+      "acc_300_signs_pct": 97.99,
+      "macro_f1_300_all_labels_pct": 95.41,
+      "macro_f1_300_present_labels_pct": 95.73
+    },
+    "overlapping_root_clip_id_same_class": {
+      "n": 14974,
+      "n_signs": 14113,
+      "n_reject": 861,
+      "classes_with_support_301": 301,
+      "classes_with_support_300": 300,
+      "acc_301_pct": 91.34,
+      "macro_f1_301_all_labels_pct": 94.5,
+      "macro_f1_301_present_labels_pct": 94.5,
+      "acc_300_signs_pct": 96.78,
+      "macro_f1_300_all_labels_pct": 97.39,
+      "macro_f1_300_present_labels_pct": 97.39
+    }
+  },
+  "elapsed_sec": 156.72
+}

@@ -1,0 +1,1881 @@
+{
+  "audit_metadata": {
+    "experiment": "epenthesis_temporal_filter_knockout_and_reject_category_recall",
+    "disclaimer_synthetic_streams": "SYNTHETIC STREAMS DISCLAIMER: All continuous streams in Tasks 1-2 are SYNTHETIC concatenations of isolated 20-frame landmark clips (either spliced with held-out __reject__ clips or 10-frame linear position crossfades), NOT real continuous signing videos with natural coarticulation.",
+    "disclaimer_near_duplicates": "HELD-OUT NEAR-DUPLICATE DISCLAIMER: Even after filtering held-out valid-sign clips to max same-class 5,060-D cosine similarity < 0.95 against train_idx, the held-out split is signer-overlapping and may still contain augmented/spliced or same-session near-duplicates (audit_icmai/task_a_leakage_controlled.py:49-67).",
+    "no_repo_edits_verified": true,
+    "copied_modules_manifest": {
+      "src/core/inference_engine.py": {
+        "copied_to": "audit_icmai/copied_modules/inference_engine.py",
+        "sha256": "d7ed8a9bcc2dbd164b4093ca701cfd0d2d2e2082f09b54b2befaa043085cc99c",
+        "exact_copy": true
+      },
+      "src/inference/temporal_postprocessor.py": {
+        "copied_to": "audit_icmai/copied_modules/temporal_postprocessor.py",
+        "sha256": "42f2e4819ed79dd628c31c36829b16927e73bec1aa0c51766cd3b4bc30b7bdb8",
+        "exact_copy": true
+      },
+      "src/inference/sentence_builder.py": {
+        "copied_to": "audit_icmai/copied_modules/sentence_builder.py",
+        "sha256": "1a1dc6751a9a3af064cd179383ffe0803da3979cf6442047dd9fb4ce581296c4",
+        "exact_copy": true
+      },
+      "src/preprocessing/preprocess.py:920-934": {
+        "copied_to": "audit_icmai/copied_modules/velocity_slice_920_934.py",
+        "source_lines_1based": "920-934",
+        "verbatim_header": "def _add_velocity(sequence: np.ndarray) -> np.ndarray:"
+      }
+    },
+    "citations": {
+      "heldout_split": "src/training/train.py:183-218 (_disjoint_stratified_split), src/core/config.py:290-293 (val_split=0.30, random_seed=42)",
+      "cosine_filter_lt_0_95": "audit_icmai/task_a_leakage_controlled.py:158-207",
+      "velocity_recomputation": "src/preprocessing/preprocess.py:920-934 (_add_velocity)",
+      "proximity_preparation": "src/preprocessing/dataset.py:554-620 (_prepare_sequence, _recompute_proximity, proximity_index=252)",
+      "sliding_window_stride_1": "api/app.py:580-582, 700-704; api/session.py:76-88 (20-frame circular buffer, inference every frame once full)",
+      "prediction_momentum_active_config": "src/core/config.py:789-796 (momentum_window=3, momentum_commit_count=2, momentum_min_avg_conf=0.60); src/core/inference_engine.py:3-34; src/core/webcam.py:525-528, 1400-1425, 1523-1535",
+      "stable_predictor_active_config": "src/core/config.py:758,761 (temporal_patience=1, temporal_delta=0.10); src/inference/temporal_postprocessor.py:157-314 (note hysteresis cap min(threshold, 0.98) at :272-277); api/app.py:785-826",
+      "sentence_builder_config": "src/inference/sentence_builder.py:45-256 (confidence_threshold=0.60 at :54, stability_frames=8 at :55, low-conf '...' override at :147-148, 3-frame majority vote at :154-159, 3-frame separator reset at :183-191); api/session.py:105-113",
+      "reject_categories_loader": "src/preprocessing/dataset.py:135-145 (assets/processed_negatives/<category>/*.npy)"
+    },
+    "wall_time_sec": {
+      "value": 78.05,
+      "tag": "MEASURED"
+    }
+  },
+  "task1_stream_construction": {
+    "heldout_total_samples": {
+      "value": 28139,
+      "tag": "MEASURED",
+      "citation": "src/training/train.py:183-218"
+    },
+    "heldout_valid_signs_total": {
+      "value": 26965,
+      "tag": "MEASURED"
+    },
+    "heldout_reject_total": {
+      "value": 1174,
+      "tag": "MEASURED"
+    },
+    "valid_signs_max_cos_lt_0_95_count": {
+      "value": 8418,
+      "classes_represented": 295,
+      "standalone_acc_pct": 94.39,
+      "tag": "MEASURED",
+      "citation": "audit_icmai/task_a_leakage_controlled.py:158-215"
+    },
+    "total_synthetic_streams": {
+      "value": 2000,
+      "type_i_streams": 1000,
+      "type_ii_streams": 1000,
+      "shared_AB_distinct_sign_pairs": 1000,
+      "rng_seed": 42,
+      "tag": "STATED"
+    },
+    "transition_type_i_heldout_reject_categories": {
+      "requested_categories_existence": {
+        "transitions": {
+          "exists_in_heldout": true,
+          "heldout_count": 57,
+          "total_dataset_count": 200,
+          "tag": "MEASURED"
+        },
+        "random_hand_movement": {
+          "exists_in_heldout": true,
+          "heldout_count": 59,
+          "total_dataset_count": 200,
+          "tag": "MEASURED"
+        },
+        "idle": {
+          "exists_in_heldout": true,
+          "heldout_count": 70,
+          "total_dataset_count": 200,
+          "tag": "MEASURED"
+        }
+      },
+      "total_heldout_clips_in_pool": {
+        "value": 186,
+        "tag": "MEASURED"
+      },
+      "sampled_counts_across_1000_type_i_streams": {
+        "idle": {
+          "value": 379,
+          "tag": "MEASURED"
+        },
+        "random_hand_movement": {
+          "value": 324,
+          "tag": "MEASURED"
+        },
+        "transitions": {
+          "value": 297,
+          "tag": "MEASURED"
+        }
+      },
+      "stream_frames": {
+        "value": 60,
+        "layout": "sign_A(0..19) + reject_clip(20..39) + sign_B(40..59)",
+        "tag": "STATED"
+      },
+      "sliding_windows_per_stream": {
+        "value": 41,
+        "window_len": 20,
+        "stride": 1,
+        "tag": "STATED",
+        "citation": "api/app.py:580-582, 700-704"
+      },
+      "inference_wall_time_sec": {
+        "value": 18.52,
+        "tag": "MEASURED"
+      }
+    },
+    "transition_type_ii_linear_crossfade": {
+      "crossfade_frames": {
+        "value": 10,
+        "formula": "(1 - alpha) * A[19, :253] + alpha * B[0, :253], alpha = linspace(0,1,12)[1:-1]",
+        "tag": "STATED"
+      },
+      "stream_frames": {
+        "value": 50,
+        "layout": "sign_A(0..19) + crossfade_10(20..29) + sign_B(30..49)",
+        "tag": "STATED"
+      },
+      "sliding_windows_per_stream": {
+        "value": 31,
+        "window_len": 20,
+        "stride": 1,
+        "tag": "STATED",
+        "citation": "api/app.py:580-582, 700-704"
+      },
+      "inference_wall_time_sec": {
+        "value": 13.9,
+        "tag": "MEASURED"
+      }
+    }
+  },
+  "active_filter_parameters": {
+    "confidence_rejection_thresholds_tested": {
+      "values": [
+        0.5,
+        0.7
+      ],
+      "tag": "STATED"
+    },
+    "PredictionMomentum": {
+      "momentum_window": {
+        "value": 3,
+        "tag": "STATED",
+        "citation": "src/core/config.py:789"
+      },
+      "momentum_commit_count": {
+        "value": 2,
+        "tag": "STATED",
+        "citation": "src/core/config.py:792"
+      },
+      "momentum_min_avg_conf": {
+        "value": 0.6,
+        "tag": "STATED",
+        "citation": "src/core/config.py:795"
+      }
+    },
+    "StablePredictor": {
+      "temporal_patience": {
+        "value": 1,
+        "tag": "STATED",
+        "citation": "src/core/config.py:758"
+      },
+      "temporal_delta": {
+        "value": 0.1,
+        "tag": "STATED",
+        "citation": "src/core/config.py:761"
+      },
+      "hysteresis_rule_note": {
+        "value": "switch = new_confidence > min(max(current_confidence + delta, current_confidence * 1.10), 0.98)",
+        "tag": "STATED",
+        "citation": "src/inference/temporal_postprocessor.py:272-277"
+      }
+    },
+    "SentenceBuilder": {
+      "stability_frames": {
+        "value": 8,
+        "tag": "STATED",
+        "citation": "src/inference/sentence_builder.py:55; api/session.py:109"
+      },
+      "confidence_threshold": {
+        "value": 0.6,
+        "tag": "STATED",
+        "citation": "src/inference/sentence_builder.py:54; api/session.py:108"
+      },
+      "internal_majority_vote_window": {
+        "value": 3,
+        "tag": "STATED",
+        "citation": "src/inference/sentence_builder.py:154-159"
+      },
+      "separator_debounce_frames": {
+        "value": 3,
+        "tag": "STATED",
+        "citation": "src/inference/sentence_builder.py:185-190"
+      },
+      "min_frame_gap_between_words": {
+        "value": 5,
+        "tag": "STATED",
+        "citation": "src/inference/sentence_builder.py:103"
+      }
+    }
+  },
+  "task2_transition_type_i_heldout_reject_20f": {
+    "A_raw_argmax": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 0.4,
+        "exact_count": 4,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 5960,
+        "per_stream_mean": 5.96,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 0,
+        "per_stream_mean": 0.0,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 89,
+        "per_stream_mean": 0.089,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 302.45,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 7.96,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 99.6,
+        "count": 996,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 7.879,
+        "median": 8.0,
+        "emitted_word_transitions_mean": 6.96,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 88.84,
+        "arrival_windows_spurious_non_AB_pct": 42.12,
+        "centered_windows_non_reject_pct": 83.74,
+        "centered_windows_spurious_non_AB_pct": 65.63,
+        "tag": "MEASURED",
+        "pure_20frame_transition_window_w20_non_reject_pct": 92.9
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 956,
+        "b_emitted_streams_pct": 95.6,
+        "median_frames_from_B_onset": 10.0,
+        "mean_frames_from_B_onset": 9.44,
+        "p25_p75_frames_from_B_onset": [
+          7.0,
+          12.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 0.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 0.0,
+        "tag": "MEASURED"
+      }
+    },
+    "B_conf_reject_t0.5": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 26.2,
+        "exact_count": 262,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 1246,
+        "per_stream_mean": 1.246,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 20,
+        "per_stream_mean": 0.02,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 107,
+        "per_stream_mean": 0.107,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 68.65,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 3.226,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 69.4,
+        "count": 694,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 4.287,
+        "median": 4.0,
+        "emitted_word_transitions_mean": 2.226,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 48.63,
+        "arrival_windows_spurious_non_AB_pct": 10.06,
+        "centered_windows_non_reject_pct": 25.66,
+        "centered_windows_spurious_non_AB_pct": 14.76,
+        "tag": "MEASURED",
+        "pure_20frame_transition_window_w20_non_reject_pct": 21.5
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 936,
+        "b_emitted_streams_pct": 93.6,
+        "median_frames_from_B_onset": 11.0,
+        "mean_frames_from_B_onset": 11.06,
+        "p25_p75_frames_from_B_onset": [
+          9.0,
+          14.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 1.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 1.74,
+        "tag": "MEASURED"
+      }
+    },
+    "B_conf_reject_t0.7": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 41.8,
+        "exact_count": 418,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 696,
+        "per_stream_mean": 0.696,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 70,
+        "per_stream_mean": 0.07,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 94,
+        "per_stream_mean": 0.094,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 43.0,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 2.626,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 48.4,
+        "count": 484,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 3.331,
+        "median": 3.0,
+        "emitted_word_transitions_mean": 1.628,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 41.3,
+        "arrival_windows_spurious_non_AB_pct": 5.88,
+        "centered_windows_non_reject_pct": 17.61,
+        "centered_windows_spurious_non_AB_pct": 8.75,
+        "tag": "MEASURED",
+        "pure_20frame_transition_window_w20_non_reject_pct": 13.0
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 916,
+        "b_emitted_streams_pct": 91.6,
+        "median_frames_from_B_onset": 12.0,
+        "mean_frames_from_B_onset": 11.66,
+        "p25_p75_frames_from_B_onset": [
+          9.0,
+          15.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 2.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 2.37,
+        "tag": "MEASURED"
+      }
+    },
+    "C_momentum_active_t0.5": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 42.1,
+        "exact_count": 421,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 620,
+        "per_stream_mean": 0.62,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 70,
+        "per_stream_mean": 0.07,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 104,
+        "per_stream_mean": 0.104,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 39.7,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 2.55,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 49.0,
+        "count": 490,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 4.064,
+        "median": 3.0,
+        "emitted_word_transitions_mean": 1.553,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 44.59,
+        "arrival_windows_spurious_non_AB_pct": 6.09,
+        "centered_windows_non_reject_pct": 18.89,
+        "centered_windows_spurious_non_AB_pct": 9.51,
+        "tag": "MEASURED",
+        "pure_20frame_transition_window_w20_non_reject_pct": 12.8
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 913,
+        "b_emitted_streams_pct": 91.3,
+        "median_frames_from_B_onset": 12.0,
+        "mean_frames_from_B_onset": 12.04,
+        "p25_p75_frames_from_B_onset": [
+          10.0,
+          15.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 2.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 2.84,
+        "tag": "MEASURED"
+      }
+    },
+    "D_stable_predictor_active_t0.5": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 0.7,
+        "exact_count": 7,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 993,
+        "per_stream_mean": 0.993,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 72,
+        "per_stream_mean": 0.072,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 496,
+        "per_stream_mean": 0.496,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 78.05,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 2.921,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 7.9,
+        "count": 79,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 4.435,
+        "median": 4.0,
+        "emitted_word_transitions_mean": 1.924,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 44.59,
+        "arrival_windows_spurious_non_AB_pct": 1.69,
+        "centered_windows_non_reject_pct": 18.89,
+        "centered_windows_spurious_non_AB_pct": 2.02,
+        "tag": "MEASURED",
+        "pure_20frame_transition_window_w20_non_reject_pct": 12.8
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 520,
+        "b_emitted_streams_pct": 52.0,
+        "median_frames_from_B_onset": 16.0,
+        "mean_frames_from_B_onset": 14.94,
+        "p25_p75_frames_from_B_onset": [
+          13.0,
+          18.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 7.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 6.8,
+        "tag": "MEASURED"
+      }
+    },
+    "E_sentence_builder_sf8_t0.5": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 5.4,
+        "exact_count": 54,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 6,
+        "per_stream_mean": 0.006,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 1077,
+        "per_stream_mean": 1.077,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 181,
+        "per_stream_mean": 0.181,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 63.2,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 0.929,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 3.7,
+        "count": 37,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 3.907,
+        "median": 4.0,
+        "emitted_word_transitions_mean": 0.219,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 48.23,
+        "arrival_windows_spurious_non_AB_pct": 1.59,
+        "centered_windows_non_reject_pct": 19.23,
+        "centered_windows_spurious_non_AB_pct": 1.93,
+        "tag": "MEASURED",
+        "pure_20frame_transition_window_w20_non_reject_pct": 12.3,
+        "sentence_builder_word_emitted_during_arrival_transition_windows_pct": 3.12
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 90,
+        "b_emitted_streams_pct": 9.0,
+        "median_frames_from_B_onset": 18.0,
+        "mean_frames_from_B_onset": 16.86,
+        "p25_p75_frames_from_B_onset": [
+          16.0,
+          18.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 12.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 12.5,
+        "tag": "MEASURED",
+        "pending_B_unflushed_at_stream_end_count": 355
+      }
+    },
+    "supplementary_C_momentum_active_t0.7": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 51.0,
+        "exact_count": 510,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 418,
+        "per_stream_mean": 0.418,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 116,
+        "per_stream_mean": 0.116,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 82,
+        "per_stream_mean": 0.082,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 30.8,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 2.302,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 35.7,
+        "count": 357,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 3.659,
+        "median": 3.0,
+        "emitted_word_transitions_mean": 1.307,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 39.4,
+        "arrival_windows_spurious_non_AB_pct": 3.94,
+        "centered_windows_non_reject_pct": 13.94,
+        "centered_windows_spurious_non_AB_pct": 6.17,
+        "tag": "MEASURED",
+        "pure_20frame_transition_window_w20_non_reject_pct": 8.6
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 899,
+        "b_emitted_streams_pct": 89.9,
+        "median_frames_from_B_onset": 13.0,
+        "mean_frames_from_B_onset": 12.58,
+        "p25_p75_frames_from_B_onset": [
+          10.0,
+          16.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 3.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 3.43,
+        "tag": "MEASURED"
+      }
+    },
+    "supplementary_D_stable_predictor_active_t0.7": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 1.2,
+        "exact_count": 12,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 827,
+        "per_stream_mean": 0.827,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 118,
+        "per_stream_mean": 0.118,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 461,
+        "per_stream_mean": 0.461,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 70.3,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 2.709,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 6.9,
+        "count": 69,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 4.066,
+        "median": 4.0,
+        "emitted_word_transitions_mean": 1.714,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 39.4,
+        "arrival_windows_spurious_non_AB_pct": 1.24,
+        "centered_windows_non_reject_pct": 13.94,
+        "centered_windows_spurious_non_AB_pct": 1.54,
+        "tag": "MEASURED",
+        "pure_20frame_transition_window_w20_non_reject_pct": 8.6
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 519,
+        "b_emitted_streams_pct": 51.9,
+        "median_frames_from_B_onset": 16.0,
+        "mean_frames_from_B_onset": 14.98,
+        "p25_p75_frames_from_B_onset": [
+          13.0,
+          18.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 7.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 6.84,
+        "tag": "MEASURED"
+      }
+    },
+    "supplementary_D_ungated_hold_t0.5": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 43.2,
+        "exact_count": 432,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 21,
+        "per_stream_mean": 0.021,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 501,
+        "per_stream_mean": 0.501,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 67,
+        "per_stream_mean": 0.067,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 29.45,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 1.52,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 7.9,
+        "count": 79,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 1.52,
+        "median": 2.0,
+        "emitted_word_transitions_mean": 0.523,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 94.22,
+        "arrival_windows_spurious_non_AB_pct": 3.43,
+        "centered_windows_non_reject_pct": 95.55,
+        "centered_windows_spurious_non_AB_pct": 5.58,
+        "tag": "MEASURED",
+        "pure_20frame_transition_window_w20_non_reject_pct": 95.7
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 520,
+        "b_emitted_streams_pct": 52.0,
+        "median_frames_from_B_onset": 16.0,
+        "mean_frames_from_B_onset": 14.94,
+        "p25_p75_frames_from_B_onset": [
+          13.0,
+          18.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 7.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 6.8,
+        "tag": "MEASURED"
+      }
+    },
+    "supplementary_E_sentence_builder_sf8_t0.7": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 4.8,
+        "exact_count": 48,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 1,
+        "per_stream_mean": 0.001,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 1219,
+        "per_stream_mean": 1.219,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 119,
+        "per_stream_mean": 0.119,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 66.95,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 0.782,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 2.9,
+        "count": 29,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 3.585,
+        "median": 3.0,
+        "emitted_word_transitions_mean": 0.15,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 43.24,
+        "arrival_windows_spurious_non_AB_pct": 1.16,
+        "centered_windows_non_reject_pct": 14.2,
+        "centered_windows_spurious_non_AB_pct": 1.5,
+        "tag": "MEASURED",
+        "pure_20frame_transition_window_w20_non_reject_pct": 7.8,
+        "sentence_builder_word_emitted_during_arrival_transition_windows_pct": 2.73
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 89,
+        "b_emitted_streams_pct": 8.9,
+        "median_frames_from_B_onset": 18.0,
+        "mean_frames_from_B_onset": 16.93,
+        "p25_p75_frames_from_B_onset": [
+          16.0,
+          18.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 12.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 12.53,
+        "tag": "MEASURED",
+        "pending_B_unflushed_at_stream_end_count": 354
+      }
+    }
+  },
+  "task2_transition_type_ii_linear_crossfade_10f": {
+    "A_raw_argmax": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 25.3,
+        "exact_count": 253,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 1906,
+        "per_stream_mean": 1.906,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 0,
+        "per_stream_mean": 0.0,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 88,
+        "per_stream_mean": 0.088,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 99.7,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 3.906,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 73.5,
+        "count": 735,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 3.582,
+        "median": 3.0,
+        "emitted_word_transitions_mean": 2.906,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 97.29,
+        "arrival_windows_spurious_non_AB_pct": 11.71,
+        "centered_windows_non_reject_pct": 75.56,
+        "centered_windows_spurious_non_AB_pct": 28.28,
+        "tag": "MEASURED"
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 958,
+        "b_emitted_streams_pct": 95.8,
+        "median_frames_from_B_onset": 8.0,
+        "mean_frames_from_B_onset": 7.99,
+        "p25_p75_frames_from_B_onset": [
+          6.0,
+          10.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 0.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 0.0,
+        "tag": "MEASURED"
+      }
+    },
+    "B_conf_reject_t0.5": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 58.9,
+        "exact_count": 589,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 470,
+        "per_stream_mean": 0.47,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 33,
+        "per_stream_mean": 0.033,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 86,
+        "per_stream_mean": 0.086,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 29.45,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 2.437,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 33.5,
+        "count": 335,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 2.759,
+        "median": 2.0,
+        "emitted_word_transitions_mean": 1.437,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 83.29,
+        "arrival_windows_spurious_non_AB_pct": 4.63,
+        "centered_windows_non_reject_pct": 34.4,
+        "centered_windows_spurious_non_AB_pct": 5.96,
+        "tag": "MEASURED"
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 942,
+        "b_emitted_streams_pct": 94.2,
+        "median_frames_from_B_onset": 10.0,
+        "mean_frames_from_B_onset": 9.61,
+        "p25_p75_frames_from_B_onset": [
+          7.0,
+          12.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 1.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 1.69,
+        "tag": "MEASURED"
+      }
+    },
+    "B_conf_reject_t0.7": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 65.4,
+        "exact_count": 654,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 277,
+        "per_stream_mean": 0.277,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 97,
+        "per_stream_mean": 0.097,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 57,
+        "per_stream_mean": 0.057,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 21.55,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 2.18,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 20.4,
+        "count": 204,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 2.433,
+        "median": 2.0,
+        "emitted_word_transitions_mean": 1.182,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 76.83,
+        "arrival_windows_spurious_non_AB_pct": 2.67,
+        "centered_windows_non_reject_pct": 26.22,
+        "centered_windows_spurious_non_AB_pct": 3.55,
+        "tag": "MEASURED"
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 920,
+        "b_emitted_streams_pct": 92.0,
+        "median_frames_from_B_onset": 10.0,
+        "mean_frames_from_B_onset": 10.19,
+        "p25_p75_frames_from_B_onset": [
+          8.0,
+          12.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 2.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 2.31,
+        "tag": "MEASURED"
+      }
+    },
+    "C_momentum_active_t0.5": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 67.8,
+        "exact_count": 678,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 227,
+        "per_stream_mean": 0.227,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 87,
+        "per_stream_mean": 0.087,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 64,
+        "per_stream_mean": 0.064,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 18.9,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 2.14,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 20.5,
+        "count": 205,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 3.246,
+        "median": 3.0,
+        "emitted_word_transitions_mean": 1.141,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 81.11,
+        "arrival_windows_spurious_non_AB_pct": 2.92,
+        "centered_windows_non_reject_pct": 27.72,
+        "centered_windows_spurious_non_AB_pct": 3.6,
+        "tag": "MEASURED"
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 924,
+        "b_emitted_streams_pct": 92.4,
+        "median_frames_from_B_onset": 11.0,
+        "mean_frames_from_B_onset": 10.67,
+        "p25_p75_frames_from_B_onset": [
+          8.75,
+          13.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 2.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 2.79,
+        "tag": "MEASURED"
+      }
+    },
+    "D_stable_predictor_active_t0.5": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 2.9,
+        "exact_count": 29,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 622,
+        "per_stream_mean": 0.622,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 91,
+        "per_stream_mean": 0.091,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 431,
+        "per_stream_mean": 0.431,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 57.2,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 2.531,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 5.0,
+        "count": 50,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 3.637,
+        "median": 4.0,
+        "emitted_word_transitions_mean": 1.532,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 81.11,
+        "arrival_windows_spurious_non_AB_pct": 2.06,
+        "centered_windows_non_reject_pct": 27.72,
+        "centered_windows_spurious_non_AB_pct": 1.23,
+        "tag": "MEASURED"
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 557,
+        "b_emitted_streams_pct": 55.7,
+        "median_frames_from_B_onset": 15.0,
+        "mean_frames_from_B_onset": 14.41,
+        "p25_p75_frames_from_B_onset": [
+          12.0,
+          17.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 7.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 6.93,
+        "tag": "MEASURED"
+      }
+    },
+    "E_sentence_builder_sf8_t0.5": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 7.5,
+        "exact_count": 75,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 0,
+        "per_stream_mean": 0.0,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 839,
+        "per_stream_mean": 0.839,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 226,
+        "per_stream_mean": 0.226,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 53.25,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 1.161,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 2.1,
+        "count": 21,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 3.384,
+        "median": 3.0,
+        "emitted_word_transitions_mean": 0.285,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 84.93,
+        "arrival_windows_spurious_non_AB_pct": 2.06,
+        "centered_windows_non_reject_pct": 29.76,
+        "centered_windows_spurious_non_AB_pct": 1.21,
+        "tag": "MEASURED",
+        "sentence_builder_word_emitted_during_arrival_transition_windows_pct": 7.77
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 126,
+        "b_emitted_streams_pct": 12.6,
+        "median_frames_from_B_onset": 17.0,
+        "mean_frames_from_B_onset": 16.88,
+        "p25_p75_frames_from_B_onset": [
+          16.0,
+          19.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 11.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 11.8,
+        "tag": "MEASURED",
+        "pending_B_unflushed_at_stream_end_count": 369
+      }
+    },
+    "supplementary_C_momentum_active_t0.7": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 71.0,
+        "exact_count": 710,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 157,
+        "per_stream_mean": 0.157,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 112,
+        "per_stream_mean": 0.112,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 56,
+        "per_stream_mean": 0.056,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 16.25,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 2.045,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 15.0,
+        "count": 150,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 3.128,
+        "median": 3.0,
+        "emitted_word_transitions_mean": 1.05,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 76.14,
+        "arrival_windows_spurious_non_AB_pct": 2.07,
+        "centered_windows_non_reject_pct": 21.58,
+        "centered_windows_spurious_non_AB_pct": 2.37,
+        "tag": "MEASURED"
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 914,
+        "b_emitted_streams_pct": 91.4,
+        "median_frames_from_B_onset": 11.0,
+        "mean_frames_from_B_onset": 11.2,
+        "p25_p75_frames_from_B_onset": [
+          9.0,
+          13.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 3.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 3.35,
+        "tag": "MEASURED"
+      }
+    },
+    "supplementary_D_stable_predictor_active_t0.7": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 3.6,
+        "exact_count": 36,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 581,
+        "per_stream_mean": 0.581,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 112,
+        "per_stream_mean": 0.112,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 417,
+        "per_stream_mean": 0.417,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 55.5,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 2.469,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 4.5,
+        "count": 45,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 3.552,
+        "median": 4.0,
+        "emitted_word_transitions_mean": 1.474,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 76.14,
+        "arrival_windows_spurious_non_AB_pct": 1.51,
+        "centered_windows_non_reject_pct": 21.58,
+        "centered_windows_spurious_non_AB_pct": 1.0,
+        "tag": "MEASURED"
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 555,
+        "b_emitted_streams_pct": 55.5,
+        "median_frames_from_B_onset": 15.0,
+        "mean_frames_from_B_onset": 14.45,
+        "p25_p75_frames_from_B_onset": [
+          12.0,
+          17.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 7.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 6.98,
+        "tag": "MEASURED"
+      }
+    },
+    "supplementary_D_ungated_hold_t0.5": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 48.6,
+        "exact_count": 486,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 5,
+        "per_stream_mean": 0.005,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 474,
+        "per_stream_mean": 0.474,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 48,
+        "per_stream_mean": 0.048,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 26.35,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 1.531,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 5.0,
+        "count": 50,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 1.531,
+        "median": 2.0,
+        "emitted_word_transitions_mean": 0.532,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 94.67,
+        "arrival_windows_spurious_non_AB_pct": 2.84,
+        "centered_windows_non_reject_pct": 96.24,
+        "centered_windows_spurious_non_AB_pct": 3.93,
+        "tag": "MEASURED"
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 557,
+        "b_emitted_streams_pct": 55.7,
+        "median_frames_from_B_onset": 15.0,
+        "mean_frames_from_B_onset": 14.41,
+        "p25_p75_frames_from_B_onset": [
+          12.0,
+          17.0
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 7.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 6.93,
+        "tag": "MEASURED"
+      }
+    },
+    "supplementary_E_sentence_builder_sf8_t0.7": {
+      "n_streams": {
+        "value": 1000,
+        "tag": "STATED"
+      },
+      "exact_sequence_acc_pct": {
+        "value": 6.9,
+        "exact_count": 69,
+        "tag": "MEASURED"
+      },
+      "insertions_total": {
+        "value": 0,
+        "per_stream_mean": 0.0,
+        "tag": "MEASURED"
+      },
+      "deletions_total": {
+        "value": 970,
+        "per_stream_mean": 0.97,
+        "tag": "MEASURED"
+      },
+      "substitutions_total": {
+        "value": 152,
+        "per_stream_mean": 0.152,
+        "tag": "MEASURED"
+      },
+      "word_error_rate_pct": {
+        "value": 56.1,
+        "tag": "MEASURED"
+      },
+      "mean_words_emitted_per_stream": {
+        "value": 1.03,
+        "tag": "MEASURED"
+      },
+      "streams_with_spurious_non_AB_word_pct": {
+        "value": 1.6,
+        "count": 16,
+        "tag": "MEASURED"
+      },
+      "prediction_flips_per_stream": {
+        "mean": 3.3,
+        "median": 3.0,
+        "emitted_word_transitions_mean": 0.209,
+        "tag": "MEASURED"
+      },
+      "false_sign_rate_transition_frames": {
+        "arrival_windows_non_reject_pct": 80.51,
+        "arrival_windows_spurious_non_AB_pct": 1.45,
+        "centered_windows_non_reject_pct": 23.52,
+        "centered_windows_spurious_non_AB_pct": 0.94,
+        "tag": "MEASURED",
+        "sentence_builder_word_emitted_during_arrival_transition_windows_pct": 7.13
+      },
+      "latency_frames_until_B_emitted": {
+        "b_emitted_streams_count": 126,
+        "b_emitted_streams_pct": 12.6,
+        "median_frames_from_B_onset": 17.0,
+        "mean_frames_from_B_onset": 16.96,
+        "p25_p75_frames_from_B_onset": [
+          16.0,
+          18.75
+        ],
+        "median_added_latency_vs_raw_argmax_A_frames": 12.0,
+        "mean_added_latency_vs_raw_argmax_A_frames": 11.93,
+        "tag": "MEASURED",
+        "pending_B_unflushed_at_stream_end_count": 368
+      }
+    }
+  },
+  "task3_per_category_reject_recall_heldout": {
+    "overall_heldout_reject": {
+      "num_categories_found_on_disk": 23,
+      "num_categories_in_heldout": 23,
+      "heldout_reject_total": 1174,
+      "recall_argmax_pct": 1.62,
+      "recall_t_0_5_pct": 58.18,
+      "recall_t_0_7_pct": 71.21,
+      "tag": "MEASURED"
+    },
+    "categories_23": {
+      "cheap": {
+        "heldout_count": 67,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 2,
+        "recall_argmax_pct": 2.99,
+        "recall_t_0_5_count": 41,
+        "recall_t_0_5_pct": 61.19,
+        "recall_t_0_7_count": 50,
+        "recall_t_0_7_pct": 74.63,
+        "median_max_softmax_prob": 0.299,
+        "top_false_sign_at_argmax": "c",
+        "top_false_sign_count_at_argmax": 20,
+        "tag": "MEASURED"
+      },
+      "daily_activities": {
+        "heldout_count": 52,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 29,
+        "recall_t_0_5_pct": 55.77,
+        "recall_t_0_7_count": 39,
+        "recall_t_0_7_pct": 75.0,
+        "median_max_softmax_prob": 0.396,
+        "top_false_sign_at_argmax": "them",
+        "top_false_sign_count_at_argmax": 7,
+        "tag": "MEASURED"
+      },
+      "dirty": {
+        "heldout_count": 49,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 1,
+        "recall_argmax_pct": 2.04,
+        "recall_t_0_5_count": 30,
+        "recall_t_0_5_pct": 61.22,
+        "recall_t_0_7_count": 38,
+        "recall_t_0_7_pct": 77.55,
+        "median_max_softmax_prob": 0.3144,
+        "top_false_sign_at_argmax": "ugly",
+        "top_false_sign_count_at_argmax": 32,
+        "tag": "MEASURED"
+      },
+      "empty_scene": {
+        "heldout_count": 61,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 38,
+        "recall_t_0_5_pct": 62.3,
+        "recall_t_0_7_count": 42,
+        "recall_t_0_7_pct": 68.85,
+        "median_max_softmax_prob": 0.3674,
+        "top_false_sign_at_argmax": "white",
+        "top_false_sign_count_at_argmax": 23,
+        "tag": "MEASURED"
+      },
+      "good": {
+        "heldout_count": 20,
+        "total_dataset_count": 70,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 13,
+        "recall_t_0_5_pct": 65.0,
+        "recall_t_0_7_count": 16,
+        "recall_t_0_7_pct": 80.0,
+        "median_max_softmax_prob": 0.2089,
+        "top_false_sign_at_argmax": "ugly",
+        "top_false_sign_count_at_argmax": 4,
+        "tag": "MEASURED"
+      },
+      "good_afternoon": {
+        "heldout_count": 23,
+        "total_dataset_count": 70,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 11,
+        "recall_t_0_5_pct": 47.83,
+        "recall_t_0_7_count": 15,
+        "recall_t_0_7_pct": 65.22,
+        "median_max_softmax_prob": 0.6022,
+        "top_false_sign_at_argmax": "c",
+        "top_false_sign_count_at_argmax": 6,
+        "tag": "MEASURED"
+      },
+      "good_evening": {
+        "heldout_count": 31,
+        "total_dataset_count": 72,
+        "recall_argmax_count": 2,
+        "recall_argmax_pct": 6.45,
+        "recall_t_0_5_count": 23,
+        "recall_t_0_5_pct": 74.19,
+        "recall_t_0_7_count": 27,
+        "recall_t_0_7_pct": 87.1,
+        "median_max_softmax_prob": 0.1633,
+        "top_false_sign_at_argmax": "c",
+        "top_false_sign_count_at_argmax": 12,
+        "tag": "MEASURED"
+      },
+      "good_morning": {
+        "heldout_count": 28,
+        "total_dataset_count": 71,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 13,
+        "recall_t_0_5_pct": 46.43,
+        "recall_t_0_7_count": 17,
+        "recall_t_0_7_pct": 60.71,
+        "median_max_softmax_prob": 0.5511,
+        "top_false_sign_at_argmax": "morning",
+        "top_false_sign_count_at_argmax": 18,
+        "tag": "MEASURED"
+      },
+      "good_night": {
+        "heldout_count": 20,
+        "total_dataset_count": 72,
+        "recall_argmax_count": 1,
+        "recall_argmax_pct": 5.0,
+        "recall_t_0_5_count": 16,
+        "recall_t_0_5_pct": 80.0,
+        "recall_t_0_7_count": 18,
+        "recall_t_0_7_pct": 90.0,
+        "median_max_softmax_prob": 0.2234,
+        "top_false_sign_at_argmax": "good_night",
+        "top_false_sign_count_at_argmax": 4,
+        "tag": "MEASURED"
+      },
+      "hard": {
+        "heldout_count": 57,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 24,
+        "recall_t_0_5_pct": 42.11,
+        "recall_t_0_7_count": 39,
+        "recall_t_0_7_pct": 68.42,
+        "median_max_softmax_prob": 0.5732,
+        "top_false_sign_at_argmax": "from",
+        "top_false_sign_count_at_argmax": 27,
+        "tag": "MEASURED"
+      },
+      "idle": {
+        "heldout_count": 70,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 2,
+        "recall_argmax_pct": 2.86,
+        "recall_t_0_5_count": 56,
+        "recall_t_0_5_pct": 80.0,
+        "recall_t_0_7_count": 61,
+        "recall_t_0_7_pct": 87.14,
+        "median_max_softmax_prob": 0.3635,
+        "top_false_sign_at_argmax": "white",
+        "top_false_sign_count_at_argmax": 19,
+        "tag": "MEASURED"
+      },
+      "incomplete_signs": {
+        "heldout_count": 57,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 30,
+        "recall_t_0_5_pct": 52.63,
+        "recall_t_0_7_count": 36,
+        "recall_t_0_7_pct": 63.16,
+        "median_max_softmax_prob": 0.4837,
+        "top_false_sign_at_argmax": "curved",
+        "top_false_sign_count_at_argmax": 6,
+        "tag": "MEASURED"
+      },
+      "long": {
+        "heldout_count": 51,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 22,
+        "recall_t_0_5_pct": 43.14,
+        "recall_t_0_7_count": 33,
+        "recall_t_0_7_pct": 64.71,
+        "median_max_softmax_prob": 0.5813,
+        "top_false_sign_at_argmax": "slow",
+        "top_false_sign_count_at_argmax": 13,
+        "tag": "MEASURED"
+      },
+      "miscellanous": {
+        "heldout_count": 57,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 1,
+        "recall_argmax_pct": 1.75,
+        "recall_t_0_5_count": 36,
+        "recall_t_0_5_pct": 63.16,
+        "recall_t_0_7_count": 41,
+        "recall_t_0_7_pct": 71.93,
+        "median_max_softmax_prob": 0.2299,
+        "top_false_sign_at_argmax": "you",
+        "top_false_sign_count_at_argmax": 4,
+        "tag": "MEASURED"
+      },
+      "new": {
+        "heldout_count": 74,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 1,
+        "recall_argmax_pct": 1.35,
+        "recall_t_0_5_count": 34,
+        "recall_t_0_5_pct": 45.95,
+        "recall_t_0_7_count": 44,
+        "recall_t_0_7_pct": 59.46,
+        "median_max_softmax_prob": 0.5208,
+        "top_false_sign_at_argmax": "new",
+        "top_false_sign_count_at_argmax": 20,
+        "tag": "MEASURED"
+      },
+      "nice": {
+        "heldout_count": 40,
+        "total_dataset_count": 160,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 10,
+        "recall_t_0_5_pct": 25.0,
+        "recall_t_0_7_count": 14,
+        "recall_t_0_7_pct": 35.0,
+        "median_max_softmax_prob": 0.7925,
+        "top_false_sign_at_argmax": "beautiful",
+        "top_false_sign_count_at_argmax": 21,
+        "tag": "MEASURED"
+      },
+      "other_people": {
+        "heldout_count": 66,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 1,
+        "recall_argmax_pct": 1.52,
+        "recall_t_0_5_count": 39,
+        "recall_t_0_5_pct": 59.09,
+        "recall_t_0_7_count": 51,
+        "recall_t_0_7_pct": 77.27,
+        "median_max_softmax_prob": 0.3674,
+        "top_false_sign_at_argmax": "friday",
+        "top_false_sign_count_at_argmax": 7,
+        "tag": "MEASURED"
+      },
+      "random_hand_movement": {
+        "heldout_count": 59,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 8,
+        "recall_argmax_pct": 13.56,
+        "recall_t_0_5_count": 52,
+        "recall_t_0_5_pct": 88.14,
+        "recall_t_0_7_count": 56,
+        "recall_t_0_7_pct": 94.92,
+        "median_max_softmax_prob": 0.1194,
+        "top_false_sign_at_argmax": "sick",
+        "top_false_sign_count_at_argmax": 4,
+        "tag": "MEASURED"
+      },
+      "strong": {
+        "heldout_count": 56,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 28,
+        "recall_t_0_5_pct": 50.0,
+        "recall_t_0_7_count": 32,
+        "recall_t_0_7_pct": 57.14,
+        "median_max_softmax_prob": 0.5087,
+        "top_false_sign_at_argmax": "poor",
+        "top_false_sign_count_at_argmax": 21,
+        "tag": "MEASURED"
+      },
+      "tall": {
+        "heldout_count": 60,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 23,
+        "recall_t_0_5_pct": 38.33,
+        "recall_t_0_7_count": 33,
+        "recall_t_0_7_pct": 55.0,
+        "median_max_softmax_prob": 0.6122,
+        "top_false_sign_at_argmax": "fan",
+        "top_false_sign_count_at_argmax": 21,
+        "tag": "MEASURED"
+      },
+      "thank_you": {
+        "heldout_count": 53,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 36,
+        "recall_t_0_5_pct": 67.92,
+        "recall_t_0_7_count": 37,
+        "recall_t_0_7_pct": 69.81,
+        "median_max_softmax_prob": 0.2237,
+        "top_false_sign_at_argmax": "happy",
+        "top_false_sign_count_at_argmax": 14,
+        "tag": "MEASURED"
+      },
+      "tracking_failure": {
+        "heldout_count": 66,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 42,
+        "recall_t_0_5_pct": 63.64,
+        "recall_t_0_7_count": 53,
+        "recall_t_0_7_pct": 80.3,
+        "median_max_softmax_prob": 0.3674,
+        "top_false_sign_at_argmax": "hello",
+        "top_false_sign_count_at_argmax": 13,
+        "tag": "MEASURED"
+      },
+      "transitions": {
+        "heldout_count": 57,
+        "total_dataset_count": 200,
+        "recall_argmax_count": 0,
+        "recall_argmax_pct": 0.0,
+        "recall_t_0_5_count": 37,
+        "recall_t_0_5_pct": 64.91,
+        "recall_t_0_7_count": 44,
+        "recall_t_0_7_pct": 77.19,
+        "median_max_softmax_prob": 0.3332,
+        "top_false_sign_at_argmax": "curved",
+        "top_false_sign_count_at_argmax": 12,
+        "tag": "MEASURED"
+      }
+    }
+  }
+}

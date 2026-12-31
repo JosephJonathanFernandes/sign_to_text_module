@@ -1,0 +1,446 @@
+{
+  "experiment": "task_d1_domain_decodability_probe",
+  "mandatory_interpretation_statement": "High decodability means the features carry source information, which DANN is meant to remove. It does NOT show that DANN would improve accuracy.",
+  "checkpoint_inspected": {
+    "path": "models/model.pth",
+    "has_dann_domain_classifier_head": false,
+    "domain_classifier_keys_in_state_dict": [],
+    "pooled_feature_tensor": "outputs['features'] (128-D context vector right before self.fc)",
+    "feature_dim": {
+      "value": 128,
+      "tag": "MEASURED",
+      "citation": "src/training/model.py:475, 830-845"
+    },
+    "verification_max_diff_fc_logits_vs_cached_val": {
+      "value": 1.9073486328125e-05,
+      "tag": "MEASURED"
+    }
+  },
+  "split_and_domain_assignment": {
+    "total_samples": {
+      "value": 93798,
+      "hdf5_signs": 89883,
+      "npy_negatives": 3915,
+      "tag": "MEASURED"
+    },
+    "train_samples": {
+      "value": 65659,
+      "hdf5_signs": 62918,
+      "npy_negatives": 2741,
+      "tag": "MEASURED"
+    },
+    "heldout_samples": {
+      "value": 28139,
+      "hdf5_signs": 26965,
+      "npy_negatives": 1174,
+      "tag": "MEASURED"
+    },
+    "split_citation": "src/training/train.py:183-218 (_disjoint_stratified_split); src/core/config.py:290-293 (val_split=0.30, random_seed=42)",
+    "canonical_4_domains": {
+      "mapping": {
+        "cvae": 0,
+        "webcam": 1,
+        "unknown": 2,
+        "MVI": 3
+      },
+      "tag": "MEASURED",
+      "citation": "src/tools/compile_hdf5.py:72-85"
+    },
+    "npy_negatives_domain_rule": {
+      "explanation": "The 89,883 HDF5 sign samples store canonical 4-domain IDs from src/tools/compile_hdf5.py:72-85 (webcam_* -> webcam, MVI_* -> MVI, cvae_* -> cvae, else unknown). On the 3,915 NPY negatives, src/preprocessing/dataset.py:120-134 has a bug (`f\"{parts[0]}_{parts[1]}\"`) that appends the second filename token (timestamp/clip ID), inflating len(ds.domains) from 4 to 2,299+. We assign the 3,915 NPY negatives using the exact canonical prefix rule of compile_hdf5.py:72-85.",
+      "buggy_isl_dataset_domains_count": {
+        "value": 1373,
+        "tag": "MEASURED",
+        "citation": "src/preprocessing/dataset.py:120-134"
+      },
+      "strict_vs_relaxed_prefix_differences_on_3915_negatives": {
+        "value": 0,
+        "tag": "MEASURED"
+      },
+      "npy_negatives_total_by_domain": {
+        "cvae": 52,
+        "webcam": 3618,
+        "unknown": 90,
+        "MVI": 155
+      },
+      "npy_negatives_train_by_domain": {
+        "cvae": 38,
+        "webcam": 2531,
+        "unknown": 66,
+        "MVI": 106
+      },
+      "npy_negatives_heldout_by_domain": {
+        "cvae": 14,
+        "webcam": 1087,
+        "unknown": 24,
+        "MVI": 49
+      },
+      "tag": "MEASURED"
+    }
+  },
+  "feature_extraction_wall_time_sec": {
+    "value": 0.0,
+    "tag": "MEASURED"
+  },
+  "primary_probe_all_93798_raw_128d": {
+    "standardized_features": false,
+    "solver": "lbfgs",
+    "max_iter": 2000,
+    "converged_n_iter": [
+      166
+    ],
+    "fit_wall_time_sec": {
+      "value": 8.17,
+      "tag": "MEASURED"
+    },
+    "train_total": {
+      "value": 65659,
+      "tag": "MEASURED"
+    },
+    "heldout_total": {
+      "value": 28139,
+      "tag": "MEASURED"
+    },
+    "heldout_balanced_acc_pct": {
+      "value": 77.79,
+      "exact": 77.7912,
+      "tag": "MEASURED"
+    },
+    "heldout_overall_acc_pct": {
+      "value": 94.13,
+      "exact": 94.1256,
+      "tag": "MEASURED"
+    },
+    "train_balanced_acc_pct": {
+      "value": 83.47,
+      "tag": "MEASURED"
+    },
+    "train_overall_acc_pct": {
+      "value": 94.36,
+      "tag": "MEASURED"
+    },
+    "chance_balanced_acc_4domains_pct": {
+      "value": 25.0,
+      "tag": "STATED"
+    },
+    "per_domain_heldout": {
+      "cvae": {
+        "domain_idx": 0,
+        "train_count": 258,
+        "heldout_count": 119,
+        "heldout_correct": 115,
+        "heldout_recall_pct": 96.64,
+        "heldout_precision_pct": 17.48,
+        "heldout_f1_pct": 29.6,
+        "tag": "MEASURED"
+      },
+      "webcam": {
+        "domain_idx": 1,
+        "train_count": 63907,
+        "heldout_count": 27395,
+        "heldout_correct": 25997,
+        "heldout_recall_pct": 94.9,
+        "heldout_precision_pct": 99.93,
+        "heldout_f1_pct": 97.35,
+        "tag": "MEASURED"
+      },
+      "unknown": {
+        "domain_idx": 2,
+        "train_count": 740,
+        "heldout_count": 304,
+        "heldout_correct": 179,
+        "heldout_recall_pct": 58.88,
+        "heldout_precision_pct": 28.28,
+        "heldout_f1_pct": 38.21,
+        "tag": "MEASURED"
+      },
+      "MVI": {
+        "domain_idx": 3,
+        "train_count": 754,
+        "heldout_count": 321,
+        "heldout_correct": 195,
+        "heldout_recall_pct": 60.75,
+        "heldout_precision_pct": 23.38,
+        "heldout_f1_pct": 33.77,
+        "tag": "MEASURED"
+      }
+    },
+    "confusion_matrix_heldout_rows_true_cols_pred": {
+      "domain_order": [
+        "cvae",
+        "webcam",
+        "unknown",
+        "MVI"
+      ],
+      "matrix": [
+        [
+          115,
+          4,
+          0,
+          0
+        ],
+        [
+          542,
+          25997,
+          337,
+          519
+        ],
+        [
+          0,
+          5,
+          179,
+          120
+        ],
+        [
+          1,
+          8,
+          117,
+          195
+        ]
+      ],
+      "tag": "MEASURED"
+    }
+  },
+  "supplementary_probe_all_93798_standardized_128d": {
+    "standardized_features": true,
+    "solver": "lbfgs",
+    "max_iter": 2000,
+    "converged_n_iter": [
+      599
+    ],
+    "fit_wall_time_sec": {
+      "value": 23.88,
+      "tag": "MEASURED"
+    },
+    "train_total": {
+      "value": 65659,
+      "tag": "MEASURED"
+    },
+    "heldout_total": {
+      "value": 28139,
+      "tag": "MEASURED"
+    },
+    "heldout_balanced_acc_pct": {
+      "value": 77.54,
+      "exact": 77.5395,
+      "tag": "MEASURED"
+    },
+    "heldout_overall_acc_pct": {
+      "value": 95.54,
+      "exact": 95.5436,
+      "tag": "MEASURED"
+    },
+    "train_balanced_acc_pct": {
+      "value": 84.42,
+      "tag": "MEASURED"
+    },
+    "train_overall_acc_pct": {
+      "value": 95.89,
+      "tag": "MEASURED"
+    },
+    "chance_balanced_acc_4domains_pct": {
+      "value": 25.0,
+      "tag": "STATED"
+    },
+    "per_domain_heldout": {
+      "cvae": {
+        "domain_idx": 0,
+        "train_count": 258,
+        "heldout_count": 119,
+        "heldout_correct": 114,
+        "heldout_recall_pct": 95.8,
+        "heldout_precision_pct": 26.7,
+        "heldout_f1_pct": 41.76,
+        "tag": "MEASURED"
+      },
+      "webcam": {
+        "domain_idx": 1,
+        "train_count": 63907,
+        "heldout_count": 27395,
+        "heldout_correct": 26402,
+        "heldout_recall_pct": 96.38,
+        "heldout_precision_pct": 99.93,
+        "heldout_f1_pct": 98.12,
+        "tag": "MEASURED"
+      },
+      "unknown": {
+        "domain_idx": 2,
+        "train_count": 740,
+        "heldout_count": 304,
+        "heldout_correct": 174,
+        "heldout_recall_pct": 57.24,
+        "heldout_precision_pct": 31.93,
+        "heldout_f1_pct": 40.99,
+        "tag": "MEASURED"
+      },
+      "MVI": {
+        "domain_idx": 3,
+        "train_count": 754,
+        "heldout_count": 321,
+        "heldout_correct": 195,
+        "heldout_recall_pct": 60.75,
+        "heldout_precision_pct": 26.14,
+        "heldout_f1_pct": 36.55,
+        "tag": "MEASURED"
+      }
+    },
+    "confusion_matrix_heldout_rows_true_cols_pred": {
+      "domain_order": [
+        "cvae",
+        "webcam",
+        "unknown",
+        "MVI"
+      ],
+      "matrix": [
+        [
+          114,
+          5,
+          0,
+          0
+        ],
+        [
+          313,
+          26402,
+          253,
+          427
+        ],
+        [
+          0,
+          6,
+          174,
+          124
+        ],
+        [
+          0,
+          8,
+          118,
+          195
+        ]
+      ],
+      "tag": "MEASURED"
+    }
+  },
+  "supplementary_probe_hdf5_signs_only_89883_excluding_negatives": {
+    "standardized_features": false,
+    "solver": "lbfgs",
+    "max_iter": 2000,
+    "converged_n_iter": [
+      169
+    ],
+    "fit_wall_time_sec": {
+      "value": 6.63,
+      "tag": "MEASURED"
+    },
+    "train_total": {
+      "value": 62918,
+      "tag": "MEASURED"
+    },
+    "heldout_total": {
+      "value": 26965,
+      "tag": "MEASURED"
+    },
+    "heldout_balanced_acc_pct": {
+      "value": 79.65,
+      "exact": 79.6487,
+      "tag": "MEASURED"
+    },
+    "heldout_overall_acc_pct": {
+      "value": 95.18,
+      "exact": 95.1789,
+      "tag": "MEASURED"
+    },
+    "train_balanced_acc_pct": {
+      "value": 84.98,
+      "tag": "MEASURED"
+    },
+    "train_overall_acc_pct": {
+      "value": 95.32,
+      "tag": "MEASURED"
+    },
+    "chance_balanced_acc_4domains_pct": {
+      "value": 25.0,
+      "tag": "STATED"
+    },
+    "per_domain_heldout": {
+      "cvae": {
+        "domain_idx": 0,
+        "train_count": 220,
+        "heldout_count": 105,
+        "heldout_correct": 103,
+        "heldout_recall_pct": 98.1,
+        "heldout_precision_pct": 19.04,
+        "heldout_f1_pct": 31.89,
+        "tag": "MEASURED"
+      },
+      "webcam": {
+        "domain_idx": 1,
+        "train_count": 61376,
+        "heldout_count": 26308,
+        "heldout_correct": 25218,
+        "heldout_recall_pct": 95.86,
+        "heldout_precision_pct": 99.96,
+        "heldout_f1_pct": 97.86,
+        "tag": "MEASURED"
+      },
+      "unknown": {
+        "domain_idx": 2,
+        "train_count": 674,
+        "heldout_count": 280,
+        "heldout_correct": 174,
+        "heldout_recall_pct": 62.14,
+        "heldout_precision_pct": 31.81,
+        "heldout_f1_pct": 42.08,
+        "tag": "MEASURED"
+      },
+      "MVI": {
+        "domain_idx": 3,
+        "train_count": 648,
+        "heldout_count": 272,
+        "heldout_correct": 170,
+        "heldout_recall_pct": 62.5,
+        "heldout_precision_pct": 26.23,
+        "heldout_f1_pct": 36.96,
+        "tag": "MEASURED"
+      }
+    },
+    "confusion_matrix_heldout_rows_true_cols_pred": {
+      "domain_order": [
+        "cvae",
+        "webcam",
+        "unknown",
+        "MVI"
+      ],
+      "matrix": [
+        [
+          103,
+          2,
+          0,
+          0
+        ],
+        [
+          438,
+          25218,
+          276,
+          376
+        ],
+        [
+          0,
+          4,
+          174,
+          102
+        ],
+        [
+          0,
+          5,
+          97,
+          170
+        ]
+      ],
+      "tag": "MEASURED"
+    }
+  },
+  "total_wall_time_sec": {
+    "value": 43.48,
+    "tag": "MEASURED"
+  }
+}

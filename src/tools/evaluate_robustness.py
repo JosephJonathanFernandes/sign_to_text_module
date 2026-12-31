@@ -1,4 +1,5 @@
 import os
+import argparse
 import sys
 import time
 import json
@@ -64,6 +65,7 @@ class Logger(object):
     def write(self, message):
         self.terminal.write(message)
         self.log.write(message)
+        self.log.flush()
     def flush(self):
         self.terminal.flush()
         self.log.flush()
@@ -83,7 +85,7 @@ def get_reject_category(fpath):
             pass
     return "unknown"
 
-def run_degradation_experiment(models, ds, test_indices, corruption_fn, param_list, name):
+def run_degradation_experiment(models, ds, test_indices, corruption_fn, param_list, name, use_tta=False):
     print(f"\n--- EXPERIMENT: {name} Degradation Curve ---")
     for param in param_list:
         correct = 0
@@ -93,16 +95,18 @@ def run_degradation_experiment(models, ds, test_indices, corruption_fn, param_li
             sequence = seq_t.numpy()
             cls_idx = ds.samples[i][1]
             corrupted_seq = corruption_fn(sequence, param)
-            pred_idx, _, _ = ensemble_predict(models, corrupted_seq)
+            pred_idx, _, _ = ensemble_predict(models, corrupted_seq, use_tta=use_tta)
             if pred_idx == cls_idx:
                 correct += 1
         acc = (correct / total) * 100
         print(f"{name} {param}: {acc:.2f}%")
 
-def evaluate_baseline():
+def evaluate_baseline(val_only=False, use_tta=False):
     os.makedirs("benchmarks", exist_ok=True)
-    os.makedirs("diagrams", exist_ok=True)
-    sys.stdout = Logger(os.path.join("benchmarks", "robustness_report.txt"))
+    os.makedirs("results_v2", exist_ok=True)
+    
+    out_file = "robustness_report_tta.txt" if use_tta else "robustness_report.txt"
+    sys.stdout = Logger(os.path.join("results_v2", out_file))
 
     print("Loading models...")
     models, classes, num_classes = load_ensemble()
@@ -140,6 +144,14 @@ def evaluate_baseline():
             test_indices.append(i)
             reject_indices.append(i)
             
+
+    if val_only:
+        val_idx = set(np.load("results_v2/val_idx.npy"))
+        test_indices = [i for i in test_indices if i in val_idx]
+        valid_sign_indices = [i for i in valid_sign_indices if i in val_idx]
+        reject_indices = [i for i in reject_indices if i in val_idx]
+        print(f"Filtered to VAL ONLY. Now {len(test_indices)} samples.")
+    
     print(f"Test set (natural distribution) includes {len(test_indices)} samples.")
     print(f"Of these, {len(valid_sign_indices)} are valid signs and {len(reject_indices)} are __reject__ samples.")
     
@@ -158,7 +170,7 @@ def evaluate_baseline():
         fpath = ds.samples[idx][0]
         d_idx = ds.samples[idx][3]
         
-        pred_idx, conf, _ = ensemble_predict(models, sequence)
+        pred_idx, conf, _ = ensemble_predict(models, sequence, use_tta=use_tta)
         
         y_true.append(cls_idx)
         y_pred.append(pred_idx)
@@ -276,13 +288,13 @@ def evaluate_baseline():
     plt.xlabel("Predicted")
     plt.ylabel("True")
     plt.tight_layout()
-    plt.savefig(os.path.join("diagrams", "confusion_matrix.png"), dpi=150)
+    plt.savefig(os.path.join("results_v2", "confusion_matrix.png"), dpi=150)
     plt.close()
     
     if reject_cls_idx != -1:
         print("\n--- 7. Top Misclassifications Involving __reject__ ---")
         print("Saving to diagrams/misclassified_rejects.txt")
-        with open("diagrams/misclassified_rejects.txt", "w") as f:
+        with open("results_v2/misclassified_rejects.txt", "w") as f:
             f.write("Filename | True Label | Predicted Label | Confidence\n")
             f.write("-" * 80 + "\n")
             
@@ -335,7 +347,7 @@ def evaluate_baseline():
         plt.ylabel("Confidence")
         
         plt.tight_layout()
-        plt.savefig(os.path.join("diagrams", "confidence_distribution.png"), dpi=150)
+        plt.savefig(os.path.join("results_v2", "confidence_distribution.png"), dpi=150)
         plt.close()
         print("Saved Confidence Distribution plot to 'diagrams/confidence_distribution.png'")
         
@@ -385,8 +397,8 @@ def evaluate_baseline():
         else:
             stress_indices = valid_sign_indices
             
-        run_degradation_experiment(models, ds, stress_indices, apply_gaussian_noise, [0.01, 0.03], "Gaussian Noise")
-        run_degradation_experiment(models, ds, stress_indices, apply_landmark_dropout, [0.10, 0.20], "Landmark Dropout")
+        run_degradation_experiment(models, ds, stress_indices, apply_gaussian_noise, [0.01, 0.03], "Gaussian Noise", use_tta)
+        run_degradation_experiment(models, ds, stress_indices, apply_landmark_dropout, [0.10, 0.20], "Landmark Dropout", use_tta)
         
         print("\nSynthetic OOD (Pure Noise/Shuffling):")
         ood_rejected = 0
@@ -394,7 +406,7 @@ def evaluate_baseline():
         for i in stress_indices:
             seq_t, _, _, _, _ = ds[i]
             ood_seq = generate_synthetic_ood(seq_t.numpy())
-            pred_idx, conf, all_probs = ensemble_predict(models, ood_seq)
+            pred_idx, conf, all_probs = ensemble_predict(models, ood_seq, use_tta=use_tta)
             
             # Rejected if it predicts __reject__ OR fails threshold
             is_ood, _ = check_ood(all_probs)
@@ -405,4 +417,8 @@ def evaluate_baseline():
         print(f"Synthetic FAR (Accepted OOD as valid): {((total_ood - ood_rejected) / total_ood) * 100:.2f}%")
 
 if __name__ == "__main__":
-    evaluate_baseline()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--val-only', action='store_true')
+    parser.add_argument('--use-tta', action='store_true')
+    args = parser.parse_args()
+    evaluate_baseline(val_only=args.val_only, use_tta=args.use_tta)

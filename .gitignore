@@ -85,3 +85,5 @@ requirements-lock.txt
 
 # Internal audit artifacts (not for public view)
 .internal/
+audit_icmai/pooled_128d_features_all93798.npy
+audit_icmai/val_pt_logits.npy

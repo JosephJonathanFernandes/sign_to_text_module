@@ -39,6 +39,19 @@ jobs:
         run: mypy src/core/config.py src/shared/feature_extractor.py api/schemas.py
         continue-on-error: false
 
+      - name: Check for large tracked files (> 5000 KB)
+        run: |
+          python -c "
+          import os, subprocess, sys
+          files = subprocess.check_output(['git', 'ls-files'], text=True).splitlines()
+          large = [(f, os.path.getsize(f)) for f in files if os.path.isfile(f) and os.path.getsize(f) > 5000 * 1024]
+          if large:
+              for f, sz in large:
+                  print(f'ERROR: {f} is {sz/1024:.1f} KB (> 5000 KB)')
+              sys.exit(1)
+          print('No tracked files > 5000 KB.')
+          "
+
   security:
     name: Security Scan
     runs-on: ubuntu-latest

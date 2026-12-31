@@ -38,6 +38,8 @@ repos:
         args: ["--fix=lf"]
       - id: check-case-conflict
       - id: debug-statements
+      - id: check-added-large-files
+        args: ["--maxkb=5000"]
 
   # ─── Security ──────────────────────────────────────────────────────────────
   - repo: https://github.com/Yelp/detect-secrets

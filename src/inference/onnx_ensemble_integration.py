@@ -37,7 +37,7 @@ cfg = get_config()
 ENSEMBLE_DIR = cfg.paths.ensemble_dir
 PROCESSED_DIR = cfg.paths.processed_dir
 DEVICE = cfg.hardware.torch_device
-_SKIP_DIR_NAMES = {"venv", ".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".idea", ".vscode"}
+_SKIP_DIR_NAMES = {"venv", ".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".idea", ".vscode", "backup"}
 
 
 def load_ensemble_with_onnx(
@@ -61,12 +61,25 @@ def load_ensemble_with_onnx(
     if max_models is None:
         max_models = cfg.live_inference.ensemble_size
 
-    current_classes = sorted([
-        d for d in os.listdir(PROCESSED_DIR)
-        if os.path.isdir(os.path.join(PROCESSED_DIR, d))
-    ])
+    models_dir = os.path.dirname(cfg.paths.model_save_path) or "models"
 
-    search_roots = [ENSEMBLE_DIR, cfg.paths.base_dir]
+    # Load authoritative class list from model_metadata.json (matches api/app.py), fallback to PROCESSED_DIR
+    current_classes: list[str] = []
+    meta_path = os.path.join(models_dir, "model_metadata.json")
+    if os.path.isfile(meta_path):
+        try:
+            import json
+            with open(meta_path, "r", encoding="utf-8") as mf:
+                current_classes = json.load(mf).get("checkpoint", {}).get("classes", [])
+        except Exception as e:
+            logger.warning(f"Could not read classes from {meta_path}: {e}")
+    if not current_classes and os.path.isdir(PROCESSED_DIR):
+        current_classes = sorted([
+            d for d in os.listdir(PROCESSED_DIR)
+            if os.path.isdir(os.path.join(PROCESSED_DIR, d))
+        ])
+
+    search_roots = [models_dir, ENSEMBLE_DIR]
     print("[ONNX Ensemble] Scanning roots:")
     for root in search_roots:
         print(f"  - {root}")

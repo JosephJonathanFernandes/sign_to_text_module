@@ -41,79 +41,67 @@ def create_transition_sample(signA, signB):
     
     return transition
 
-def generate_transition_dataset(dataset):
+def generate_transition_dataset(dataset, allowed_indices=None, samples_per_class=None):
     """
     Randomly select pairs from different classes, generate multiple transition samples,
     and assign them to the 'reject' class.
 
     Args:
         dataset: The ISLDataset containing training samples
+        allowed_indices: Optional iterable of dataset indices to restrict donor sampling
+                         (prevents train/val donor leakage).
+        samples_per_class: Optional override for TRANSITION_SAMPLES_PER_CLASS.
 
     Returns:
-        List of tuples: [(transition_sequence, reject_label_index), ...]
+        List of tuples: [(transition_sequence, reject_label_index), ...] (shuffled)
     """
-    # Import from the newly created config
     from src.config.continuous_signing import TRANSITION_SAMPLES_PER_CLASS
-    
+
+    per_class_target = TRANSITION_SAMPLES_PER_CLASS if samples_per_class is None else int(samples_per_class)
     num_classes = dataset.num_classes
     reject_idx = dataset.class_to_idx.get("__reject__", num_classes)
     transitions = []
-    
+
     use_hdf5 = getattr(dataset, 'use_hdf5', False)
-    
+    num_hdf5 = getattr(dataset, 'num_hdf5_samples', 0) if use_hdf5 else 0
+    allowed_set = set(int(i) for i in allowed_indices) if allowed_indices is not None else None
+
     if use_hdf5:
         dataset._ensure_open()
-        labels = dataset.h5["labels"][:]
-        
-        class_indices = {}
-        for idx, label in enumerate(labels):
-            if label not in class_indices:
-                class_indices[label] = []
-            class_indices[label].append(idx)
-            
-        for cls in class_indices.keys():
-            other_classes = [c for c in class_indices.keys() if c != cls and c != reject_idx]
-            if not other_classes:
-                continue
-                
-            for _ in range(TRANSITION_SAMPLES_PER_CLASS):
-                idxA = random.choice(class_indices[cls])
-                other_cls = random.choice(other_classes)
-                idxB = random.choice(class_indices[other_cls])
-                
-                try:
-                    signA = dataset.h5["features"][idxA].copy().astype(np.float32)
-                    signB = dataset.h5["features"][idxB].copy().astype(np.float32)
-                    
-                    trans_seq = create_transition_sample(signA, signB)
-                    transitions.append((trans_seq, reject_idx))
-                except Exception:
-                    pass
-    else:
-        samples = dataset.samples
-        class_samples = {}
-        for fpath, label, _, _ in samples:
-            if label not in class_samples:
-                class_samples[label] = []
-            class_samples[label].append(fpath)
-            
-        for cls in class_samples.keys():
-            other_classes = [c for c in class_samples.keys() if c != cls and c != reject_idx]
-            if not other_classes:
-                continue
-                
-            for _ in range(TRANSITION_SAMPLES_PER_CLASS):
-                pathA = random.choice(class_samples[cls])
-                other_cls = random.choice(other_classes)
-                pathB = random.choice(class_samples[other_cls])
-                
-                try:
-                    signA = np.load(pathA).astype(np.float32)
-                    signB = np.load(pathB).astype(np.float32)
-                    
-                    trans_seq = create_transition_sample(signA, signB)
-                    transitions.append((trans_seq, reject_idx))
-                except Exception:
-                    pass
-                    
+
+    class_indices = {}
+    for idx, sample in enumerate(dataset.samples):
+        if allowed_set is not None and idx not in allowed_set:
+            continue
+        lbl = int(sample[1])
+        if lbl == reject_idx:
+            continue
+        class_indices.setdefault(lbl, []).append(idx)
+
+    def _load_seq(idx: int) -> np.ndarray:
+        if use_hdf5 and idx < num_hdf5:
+            return dataset.h5["features"][idx].copy().astype(np.float32)
+        fpath = dataset.samples[idx][0]
+        return np.load(fpath).astype(np.float32)
+
+    all_classes = list(class_indices.keys())
+    for cls in all_classes:
+        other_classes = [c for c in all_classes if c != cls]
+        if not other_classes:
+            continue
+
+        for _ in range(per_class_target):
+            idxA = random.choice(class_indices[cls])
+            other_cls = random.choice(other_classes)
+            idxB = random.choice(class_indices[other_cls])
+
+            try:
+                signA = _load_seq(idxA)
+                signB = _load_seq(idxB)
+                trans_seq = create_transition_sample(signA, signB)
+                transitions.append((trans_seq, reject_idx))
+            except Exception:
+                pass
+
+    random.shuffle(transitions)
     return transitions

@@ -1,0 +1,226 @@
+{
+  "system_info": {
+    "cpu_model": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "physical_cores": 10,
+    "logical_cores": 12,
+    "ram_total_gb": 15.71,
+    "os": "Windows 11 (10.0.26300)",
+    "python_version": "3.12.10",
+    "torch_version": "2.10.0+cpu",
+    "onnxruntime_version": "1.26.0",
+    "ort_providers": [
+      "AzureExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "cfg_num_threads": 11,
+    "torch_num_threads": 11
+  },
+  "size_audit": {
+    "pytorch_ckpt_total_bytes": 4402489,
+    "pytorch_ckpt_total_mb": 4.199,
+    "pytorch_weights_only_bytes": 1483641,
+    "pytorch_weights_only_mb": 1.415,
+    "pytorch_optimizer_state_bytes": 2907459,
+    "pytorch_optimizer_state_mb": 2.773,
+    "onnx_fp32_graph_bytes": 433613,
+    "onnx_fp32_data_bytes": 1424024,
+    "onnx_fp32_total_bytes": 1857637,
+    "onnx_fp32_total_mb": 1.772,
+    "onnx_int8_bytes": 1349391,
+    "onnx_int8_mb": 1.287,
+    "total_parameters": 364540,
+    "fp32_raw_param_bytes": 1458160,
+    "fp32_raw_param_mb": 1.391,
+    "int8_theoretical_param_mb": 0.348,
+    "reduction_int8_vs_pth_ckpt_pct": 69.35,
+    "reduction_int8_vs_pth_weights_only_pct": 9.05,
+    "reduction_int8_vs_onnx_fp32_total_pct": 27.36,
+    "reduction_onnx_fp32_vs_pth_ckpt_pct": 57.8
+  },
+  "latency_benchmark": {
+    "warmup_iters": 50,
+    "timed_iters": 1000,
+    "pytorch_cfg_threads": {
+      "n": 1000,
+      "mean_ms": 14.866,
+      "median_ms": 15.0974,
+      "p95_ms": 16.0685,
+      "p99_ms": 17.8731,
+      "std_ms": 1.5453,
+      "min_ms": 6.5139,
+      "fps_from_mean": 67.27
+    },
+    "pytorch_1_thread": {
+      "n": 1000,
+      "mean_ms": 16.4615,
+      "median_ms": 16.2927,
+      "p95_ms": 22.5502,
+      "p99_ms": 27.2404,
+      "std_ms": 3.6533,
+      "min_ms": 5.2721,
+      "fps_from_mean": 60.75
+    },
+    "onnx_fp32_ort_auto": {
+      "n": 1000,
+      "mean_ms": 3.341,
+      "median_ms": 3.0865,
+      "p95_ms": 5.4755,
+      "p99_ms": 6.7409,
+      "std_ms": 1.0645,
+      "min_ms": 1.7133,
+      "fps_from_mean": 299.31
+    },
+    "onnx_fp32_1_thread": {
+      "n": 1000,
+      "mean_ms": 2.09,
+      "median_ms": 1.9336,
+      "p95_ms": 3.0728,
+      "p99_ms": 3.3675,
+      "std_ms": 0.5427,
+      "min_ms": 1.3844,
+      "fps_from_mean": 478.47
+    },
+    "onnx_int8_ort_auto": {
+      "n": 1000,
+      "mean_ms": 4.1055,
+      "median_ms": 3.8955,
+      "p95_ms": 6.1665,
+      "p99_ms": 7.3838,
+      "std_ms": 1.0978,
+      "min_ms": 2.0296,
+      "fps_from_mean": 243.57
+    },
+    "onnx_int8_1_thread": {
+      "n": 1000,
+      "mean_ms": 3.4476,
+      "median_ms": 3.2417,
+      "p95_ms": 5.044,
+      "p99_ms": 8.7129,
+      "std_ms": 1.0898,
+      "min_ms": 2.3268,
+      "fps_from_mean": 290.06
+    },
+    "fp32_inputs": {
+      "input_seq": "['batch', 20, 506]",
+      "proximity": "['batch', 20]"
+    },
+    "int8_inputs": {
+      "input_seq": "[]",
+      "proximity": "[]"
+    },
+    "speedup_fp32_auto_vs_pt_cfg": 4.45,
+    "speedup_int8_auto_vs_pt_cfg": 3.62,
+    "speedup_fp32_1t_vs_pt_1t": 7.88,
+    "speedup_int8_1t_vs_pt_1t": 4.77
+  },
+  "per_stage_latency": {
+    "frame_source": "synthetic_640x480",
+    "mediapipe_hand_every_frame": {
+      "n": 100,
+      "mean_ms": 41.4521,
+      "median_ms": 40.22,
+      "p95_ms": 54.3318,
+      "p99_ms": 62.0718,
+      "std_ms": 7.2069,
+      "min_ms": 32.0342,
+      "fps_from_mean": 24.12
+    },
+    "mediapipe_face_every_frame": {
+      "n": 100,
+      "mean_ms": 24.3657,
+      "median_ms": 22.7243,
+      "p95_ms": 34.7485,
+      "p99_ms": 40.395,
+      "std_ms": 5.0792,
+      "min_ms": 14.836,
+      "fps_from_mean": 41.04
+    },
+    "normalization_and_253d": {
+      "n": 1000,
+      "mean_ms": 0.0634,
+      "median_ms": 0.0573,
+      "p95_ms": 0.0803,
+      "p99_ms": 0.3283,
+      "std_ms": 0.0542,
+      "min_ms": 0.0395,
+      "fps_from_mean": 15775.28
+    },
+    "ring_buffer_and_velocity_506d": {
+      "n": 1000,
+      "mean_ms": 0.0554,
+      "median_ms": 0.0465,
+      "p95_ms": 0.0683,
+      "p99_ms": 0.1392,
+      "std_ms": 0.2297,
+      "min_ms": 0.032,
+      "fps_from_mean": 18045.04
+    },
+    "onnx_fp32_inference": {
+      "n": 1000,
+      "mean_ms": 3.341,
+      "median_ms": 3.0865,
+      "p95_ms": 5.4755,
+      "p99_ms": 6.7409,
+      "std_ms": 1.0645,
+      "min_ms": 1.7133,
+      "fps_from_mean": 299.31
+    },
+    "onnx_int8_inference": {
+      "n": 1000,
+      "mean_ms": 4.1055,
+      "median_ms": 3.8955,
+      "p95_ms": 6.1665,
+      "p99_ms": 7.3838,
+      "std_ms": 1.0978,
+      "min_ms": 2.0296,
+      "fps_from_mean": 243.57
+    },
+    "postprocessing_smoother_momentum": {
+      "n": 1000,
+      "mean_ms": 0.1023,
+      "median_ms": 0.0937,
+      "p95_ms": 0.1633,
+      "p99_ms": 0.3757,
+      "std_ms": 0.077,
+      "min_ms": 0.0629,
+      "fps_from_mean": 9777.97
+    },
+    "total_ms_every_frame_fp32": 69.38,
+    "total_ms_every_frame_int8": 70.144,
+    "total_ms_cached_1in5_fp32": 16.726
+  },
+  "val_accuracy_comparison": {
+    "n_val_samples": 28139,
+    "onnx_fp32": {
+      "overall_acc_301": 0.8776786666192828,
+      "signs_only_acc_300": 0.9134433524939737,
+      "macro_precision_301": 0.8990121338752736,
+      "macro_recall_301": 0.9105663138942328,
+      "macro_f1_301": 0.8951886858348536,
+      "reject_precision": 0.3402061855670103,
+      "reject_recall": 0.056218057921635436,
+      "reject_f1": 0.09649122807017545,
+      "reject_tp": 66,
+      "reject_fp": 128,
+      "reject_fn": 1108,
+      "eval_sec": 229.07
+    },
+    "onnx_int8": {
+      "overall_acc_301": 0.8756885461459185,
+      "signs_only_acc_300": 0.9115520118672353,
+      "macro_precision_301": 0.8980127377306929,
+      "macro_recall_301": 0.9086695510688221,
+      "macro_f1_301": 0.8934430971380112,
+      "reject_precision": 0.3112244897959184,
+      "reject_recall": 0.051959114139693355,
+      "reject_f1": 0.08905109489051095,
+      "reject_tp": 61,
+      "reject_fp": 135,
+      "reject_fn": 1113,
+      "eval_sec": 253.64
+    },
+    "fp32_vs_int8_prediction_agreement_pct": 98.518,
+    "acc_delta_int8_minus_fp32_pct": -0.199
+  },
+  "elapsed_sec": 547.57
+}

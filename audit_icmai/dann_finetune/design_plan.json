@@ -1,0 +1,117 @@
+{
+  "experiment": "task_d2_3epoch_dann_vs_nodann_finetune_design",
+  "status": "STAGED_AWAITING_USER_APPROVAL (NO TRAINING RUN EXECUTED)",
+  "output_directory": "audit_icmai/dann_finetune/",
+  "staged_script": "audit_icmai/dann_finetune/dann_finetune_3ep.py",
+  "no_src_or_models_edits": true,
+  "shared_setup": {
+    "starting_checkpoint": {
+      "value": "models/model.pth",
+      "epoch_in_ckpt": 50,
+      "has_domain_head_in_ckpt": false,
+      "tag": "MEASURED"
+    },
+    "dataset_and_split": {
+      "total_samples": {"value": 93798, "hdf5_signs": 89883, "npy_negatives": 3915, "tag": "MEASURED"},
+      "train_raw_samples": {"value": 65659, "hdf5_signs": 62918, "npy_negatives": 2741, "tag": "MEASURED"},
+      "train_balanced_oversampled_samples": {"value": 65741, "tag": "MEASURED", "citation": "audit_icmai/task_c_results.json:9; src/training/train.py:423-459"},
+      "train_batches_batch8": {"value": 8218, "batch_size": 8, "tag": "MEASURED", "citation": "audit_icmai/task_c_results.json:10; src/core/config.py:276"},
+      "heldout_val_samples": {"value": 28139, "hdf5_signs": 26965, "npy_negatives": 1174, "tag": "MEASURED"},
+      "val_batches_batch8": {"value": 3518, "tag": "MEASURED", "citation": "audit_icmai/task_c_results.json:12"},
+      "val_split": {"value": 0.30, "tag": "STATED", "citation": "src/core/config.py:290"},
+      "random_seed": {"value": 42, "tag": "STATED", "citation": "src/core/config.py:293; src/training/train.py:183-218"}
+    },
+    "bounds_checked_wrappers": {
+      "base_wrappers": "audit_icmai/task_c_train_timing.py:32-69 (_HybridSafeBalancedAugSubset, _HybridSafePlainSubset)",
+      "domain_fixed_subclasses": "audit_icmai/dann_finetune/dann_finetune_3ep.py:55-103 (_DomainFixedBalancedAugSubset, _DomainFixedPlainSubset)",
+      "bugs_prevented_without_touching_src": [
+        "src/training/train.py:478-482 & 509-513: prevents indexing dataset.h5['features'] when real_idx >= 89,883 (NPY negatives)",
+        "src/preprocessing/dataset.py:120-134: prevents out-of-bounds domain target >= 4 in CrossEntropyLoss by replacing buggy `f'{parts[0]}_{parts[1]}'` timestamp pseudo-domains (len=1,373) with canonical 0..3 domain IDs"
+      ]
+    },
+    "negative_domain_label_assignment": {
+      "rule": "Exact filename-prefix rule from src/tools/compile_hdf5.py:72-85: webcam_* -> webcam (1), MVI_* -> MVI (3), cvae_* -> cvae (0), else unknown (2)",
+      "total_3915_npy_negatives_by_domain": {
+        "webcam": 3618,
+        "MVI": 155,
+        "unknown": 90,
+        "cvae": 52,
+        "tag": "MEASURED"
+      }
+    },
+    "hyperparameters": {
+      "epochs": {"value": 3, "tag": "STATED"},
+      "optimizer": {"value": "AdamW", "lr": 0.0003, "weight_decay": 0.0001, "tag": "STATED", "citation": "src/core/config.py:277-279; src/training/train.py:722-726"},
+      "sign_criterion": {
+        "value": "CrossEntropyLoss(weight=inverse_class_weights_with_reject_mult_50, label_smoothing=0.05, reduction='none')",
+        "tag": "STATED",
+        "citation": "src/training/train.py:57-86, 401-404, 712-716"
+      },
+      "mixup": {"enabled": true, "alpha": 0.3, "prob": 0.5, "tag": "STATED", "citation": "src/core/config.py:345-355; src/training/train.py:557-568"},
+      "grad_clip": {"value": 1.0, "tag": "STATED", "citation": "src/training/train.py:37, 602-604"}
+    }
+  },
+  "two_runs": {
+    "run_1_NODANN": {
+      "num_domains": {"value": 0, "tag": "STATED"},
+      "domain_criterion": null,
+      "checkpoint_load_mode": "strict=True from models/model.pth",
+      "saved_checkpoints": [
+        "audit_icmai/dann_finetune/nodann_best.pth",
+        "audit_icmai/dann_finetune/nodann_last.pth"
+      ]
+    },
+    "run_2_DANN": {
+      "num_domains": {"value": 4, "domains": ["cvae", "webcam", "unknown", "MVI"], "tag": "STATED"},
+      "domain_head_architecture": {
+        "layers": "Linear(128, 64) -> ReLU -> Dropout(0.25) -> Linear(64, 4)",
+        "new_parameters": 8516,
+        "tag": "MEASURED",
+        "citation": "src/training/model.py:644-650"
+      },
+      "domain_criterion": {"value": "nn.CrossEntropyLoss() added unweighted: loss = sign_loss + domain_loss", "tag": "STATED", "citation": "src/training/train.py:571-575, 590-594, 720"},
+      "grl_lambda_schedule": {
+        "formula": "p = (epoch - 1 + i / total_steps) / total_epochs; lambda_val = 2 / (1 + exp(-10 * p)) - 1",
+        "citation": "src/training/train.py:553-554",
+        "total_epochs_passed": 3,
+        "epoch_1_lambda_range": [0.0, 0.9311],
+        "epoch_2_lambda_range": [0.9311, 0.9975],
+        "epoch_3_lambda_range": [0.9975, 0.9999],
+        "tag": "STATED"
+      },
+      "checkpoint_load_mode": "strict=False from models/model.pth (asserting missing keys == 4 domain_classifier.* tensors and unexpected == [])",
+      "saved_checkpoints": [
+        "audit_icmai/dann_finetune/dann_best.pth",
+        "audit_icmai/dann_finetune/dann_last.pth"
+      ]
+    }
+  },
+  "wall_clock_estimate": {
+    "basis_citation": "audit_icmai/task_c_results.json:13-16",
+    "measured_1_train_epoch_min": {"value": 19.40, "sec": 1163.74, "tag": "MEASURED"},
+    "measured_1_val_pass_batch8_min": {"value": 1.51, "sec": 90.65, "tag": "MEASURED"},
+    "estimated_per_run_3_epochs": {
+      "train_only_3_epochs_min": {"value": 58.2, "calculation": "3 * 19.4 min", "tag": "STATED"},
+      "val_passes_3_epochs_min": {"value": 4.5, "calculation": "3 * 1.51 min", "tag": "STATED"},
+      "post_run_eval_and_probe_min": {"value": 2.0, "tag": "STATED"},
+      "total_per_run_min": {"value": 64.7, "hours": 1.08, "tag": "STATED"}
+    },
+    "estimated_both_runs_total": {
+      "total_min": {"value": 130.0, "hours": 2.17, "note": "~64.7 min NODANN + ~65.5 min DANN (~1% GRL/head overhead)", "tag": "STATED"}
+    }
+  },
+  "evaluation_plan": {
+    "checkpoints_compared": [
+      "baseline (models/model.pth)",
+      "NODANN (epoch 3 last & best-val)",
+      "DANN (epoch 3 last & best-val)"
+    ],
+    "metrics_reported": [
+      "1. Held-out full split (n = 28,139): 301-class accuracy & Macro F1; 300-sign accuracy & Macro F1 (n = 26,965); __reject__ P/R/F1 (n = 1,174)",
+      "2. Leakage-controlled held-out subsets (5,060-D max same-class cosine similarity to train_idx from task_a_leakage_controlled.py:158-207): max_cos < 0.95 (n = 9,245: 8,418 signs + 827 rejects) and max_cos < 0.90 (n = 5,988: 5,300 signs + 688 rejects) — 301-class and 300-sign accuracy & Macro F1",
+      "3. Per-source held-out accuracy with counts across all 4 canonical domains (cvae, webcam, unknown, MVI): overall 301-class accuracy + count, 300-sign accuracy + count, and __reject__ accuracy + count",
+      "4. Post-finetune 128-D domain-decodability linear probe balanced accuracy (checking whether 3 epochs of DANN actually lowered source decodability relative to NODANN)"
+    ],
+    "output_file": "audit_icmai/dann_finetune/dann_finetune_results.json"
+  }
+}
