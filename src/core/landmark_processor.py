@@ -1,10 +1,11 @@
 import numpy as np
 
+
 def landmarks_to_numpy(landmarks) -> np.ndarray:
     """Convert MediaPipe landmarks to numpy array (N, 2 or 3 dimensions)."""
     if landmarks is None:
         return None
-    return np.array([[lm.x, lm.y, lm.z if hasattr(lm, 'z') else 0.0] for lm in landmarks], dtype=np.float32)
+    return np.array([[lm.x, lm.y, lm.z if hasattr(lm, "z") else 0.0] for lm in landmarks], dtype=np.float32)
 
 
 def bbox_iou(a, b):
@@ -91,9 +92,7 @@ def assign_hand_to_person(hand_box, person_boxes):
         if box_contains_point(pbox, hand_center):
             containing.append((idx, pbox))
 
-    candidates = containing if containing else [
-        (idx, p[:4]) for idx, p in enumerate(person_boxes)
-    ]
+    candidates = containing if containing else [(idx, p[:4]) for idx, p in enumerate(person_boxes)]
     if not candidates:
         return None
 

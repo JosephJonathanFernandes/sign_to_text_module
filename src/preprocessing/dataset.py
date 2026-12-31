@@ -56,8 +56,8 @@ class ISLDataset(Dataset):
         """
         self.augment = augment
         # Each sample is a tuple: (file_path, label_index, sample_weight)
-        self.samples = []   # List of (file_path, label_index, weight)
-        self.classes = []    # Sorted list of class names
+        self.samples = []  # List of (file_path, label_index, weight)
+        self.classes = []  # Sorted list of class names
         self.class_to_idx = {}
         self.domains = []
         self.domain_to_idx = {}
@@ -72,17 +72,18 @@ class ISLDataset(Dataset):
             import json
 
             import h5py
+
             # Load metadata quickly without keeping file open in main thread
             with h5py.File(self.h5_path, "r") as f:
-                self.num_samples = f.attrs['sample_count']
-                class_mapping = json.loads(f['class_names'][()])
+                self.num_samples = f.attrs["sample_count"]
+                class_mapping = json.loads(f["class_names"][()])
                 self.classes = [None] * len(class_mapping)
                 for cls_name, idx in class_mapping.items():
                     self.classes[idx] = cls_name
                 self.class_to_idx = class_mapping
 
-                if 'domain_names' in f:
-                    domain_mapping = json.loads(f['domain_names'][()])
+                if "domain_names" in f:
+                    domain_mapping = json.loads(f["domain_names"][()])
                     self.domains = [None] * len(domain_mapping)
                     for d_name, idx in domain_mapping.items():
                         self.domains[idx] = d_name
@@ -96,14 +97,16 @@ class ISLDataset(Dataset):
                 labels = f["labels"][:]
                 weights = f["weights"][:]
                 domains = f["domains"][:] if "domains" in f else [0] * self.num_samples
-                
+
                 # List of (filepath, label, weight, domain_idx)
                 # filepath is not needed when reading from HDF5.
                 self.samples = [(None, int(l), float(w), int(d)) for l, w, d in zip(labels, weights, domains)]
 
-            print(f"[Dataset] HDF5 loaded: {self.num_samples} samples, {len(self.classes)} classes, {len(self.domains)} domains (augment={self.augment})")
+            print(
+                f"[Dataset] HDF5 loaded: {self.num_samples} samples, {len(self.classes)} classes, {len(self.domains)} domains (augment={self.augment})"
+            )
             self.num_hdf5_samples = self.num_samples
-            
+
             if not (neg_root or archived_root or archived_neg_root):
                 return
 
@@ -111,12 +114,12 @@ class ISLDataset(Dataset):
             self.neg_label = neg_label
             self.neg_root = neg_root
             self.archived_neg_root = archived_neg_root
-            
+
             if neg_root or archived_neg_root:
                 if neg_label not in self.class_to_idx:
                     self.class_to_idx[neg_label] = len(self.classes)
                     self.classes.append(neg_label)
-                
+
             def _get_domain_idx_h5(filename: str, default_domain: str = "unknown") -> int:
                 # Map filenames to the 4 canonical domains {cvae, webcam, unknown, MVI}
                 # matching compile_hdf5.py instead of exploding unique timestamps.
@@ -158,7 +161,7 @@ class ISLDataset(Dataset):
                         f"[Dataset] Skipped {len(skipped_collisions)} negative subfolder(s) colliding "
                         f"with active positive classes: {sorted(skipped_collisions)}"
                     )
-            
+
             if archived_root and os.path.isdir(archived_root):
                 for cls_name in os.listdir(archived_root):
                     if cls_name in self.class_to_idx:
@@ -172,8 +175,9 @@ class ISLDataset(Dataset):
                                         if np.load(fpath).size > 0:
                                             d_idx = _get_domain_idx_h5(fname)
                                             self.samples.append((fpath, cls_idx, float(archived_weight), d_idx))
-                                    except Exception: pass
-            
+                                    except Exception:
+                                        pass
+
             if archived_neg_root and os.path.isdir(archived_neg_root):
                 neg_idx = self.class_to_idx[neg_label]
                 for _root, _dirs, files in os.walk(archived_neg_root):
@@ -184,36 +188,29 @@ class ISLDataset(Dataset):
                                 if np.load(fpath).size > 0:
                                     d_idx = _get_domain_idx_h5(fname)
                                     self.samples.append((fpath, neg_idx, float(archived_weight), d_idx))
-                            except Exception: pass
+                            except Exception:
+                                pass
 
-            print(f"[Dataset] Hybrid Load Complete: Total {len(self.samples)} samples (HDF5: {self.num_hdf5_samples}, NPY: {len(self.samples)-self.num_hdf5_samples})")
+            print(
+                f"[Dataset] Hybrid Load Complete: Total {len(self.samples)} samples (HDF5: {self.num_hdf5_samples}, NPY: {len(self.samples)-self.num_hdf5_samples})"
+            )
             return
         # Discover classes and count samples
-        class_dirs = sorted([
-            d for d in os.listdir(root_dir)
-            if os.path.isdir(os.path.join(root_dir, d))
-        ])
+        class_dirs = sorted([d for d in os.listdir(root_dir) if os.path.isdir(os.path.join(root_dir, d))])
 
         if not class_dirs:
-            raise FileNotFoundError(
-                f"No class folders in {root_dir}. "
-                "Run preprocess.py first."
-            )
+            raise FileNotFoundError(f"No class folders in {root_dir}. " "Run preprocess.py first.")
 
         # Filter classes by minimum sample count
         filtered_dirs = []
         for cls_name in class_dirs:
             cls_dir = os.path.join(root_dir, cls_name)
-            npy_count = len([
-                f for f in os.listdir(cls_dir) if f.endswith(".npy")
-            ])
+            npy_count = len([f for f in os.listdir(cls_dir) if f.endswith(".npy")])
             if npy_count >= min_samples:
                 filtered_dirs.append(cls_name)
 
         if not filtered_dirs:
-            raise ValueError(
-                f"No classes have >= {min_samples} samples."
-            )
+            raise ValueError(f"No classes have >= {min_samples} samples.")
 
         if len(filtered_dirs) < len(class_dirs):
             print(
@@ -223,9 +220,7 @@ class ISLDataset(Dataset):
             )
 
         self.classes = filtered_dirs
-        self.class_to_idx = {
-            cls: i for i, cls in enumerate(filtered_dirs)
-        }
+        self.class_to_idx = {cls: i for i, cls in enumerate(filtered_dirs)}
 
         # Optionally include negatives root as a single reject class
         self.neg_root = None
@@ -344,7 +339,7 @@ class ISLDataset(Dataset):
                 n = len(items)
                 if n < max_count:
                     # Repeat samples to reach max_count
-                    repeats = (max_count // n)
+                    repeats = max_count // n
                     remainder = max_count % n
                     oversampled = items * repeats + items[:remainder]
                     class_samples[cls_idx] = oversampled
@@ -364,10 +359,7 @@ class ISLDataset(Dataset):
             f"{len(self.classes)} classes, {len(self.domains)} domains "
             f"(augment={self.augment}, oversample={oversample})"
         )
-        dist = ", ".join(
-            f"{self.classes[i]}={label_counts.get(i, 0)}"
-            for i in range(len(self.classes))
-        )
+        dist = ", ".join(f"{self.classes[i]}={label_counts.get(i, 0)}" for i in range(len(self.classes)))
         print(f"[Dataset] Distribution: {dist}")
 
     def __len__(self) -> int:
@@ -376,6 +368,7 @@ class ISLDataset(Dataset):
     def _ensure_open(self):
         """Worker-safe HDF5 file opening."""
         import h5py
+
         if self.h5 is None:
             self.h5 = h5py.File(self.h5_path, "r")
 
@@ -385,12 +378,12 @@ class ISLDataset(Dataset):
             sequence: FloatTensor (NUM_FRAMES, INPUT_SIZE)
             proximity: FloatTensor (NUM_FRAMES,)
             label:    LongTensor scalar
-        
+
         Handles corrupt files by retrying with different samples or raising informative error.
         """
         import sys
 
-        if getattr(self, 'use_hdf5', False) and idx < getattr(self, 'num_hdf5_samples', 0):
+        if getattr(self, "use_hdf5", False) and idx < getattr(self, "num_hdf5_samples", 0):
             self._ensure_open()
             seq = self.h5["features"][idx].copy()
             label = self.h5["labels"][idx]
@@ -432,7 +425,7 @@ class ISLDataset(Dataset):
                         f"  Error: {str(e)}\n"
                         f"  Index: {idx}\n"
                         f"\nTo fix this issue:\n"
-                        f"  1. Delete the file: rm \"{fpath}\"\n"
+                        f'  1. Delete the file: rm "{fpath}"\n'
                         f"  2. Re-run training\n"
                         f"\nOr clean all corrupt files:\n"
                         f"  python cleanup_dataset_npy.py\n"
@@ -441,6 +434,7 @@ class ISLDataset(Dataset):
                     raise RuntimeError(error_msg) from e
                 # Try again
                 import time
+
                 time.sleep(0.01 * (attempt + 1))
 
         seq, proximity = self._prepare_sequence(
@@ -495,7 +489,7 @@ class ISLDataset(Dataset):
         if np.random.rand() < 0.30 and num_frames > 10:
             mask_len = np.random.randint(2, 6)
             start_idx = np.random.randint(0, num_frames - mask_len)
-            pos[start_idx:start_idx + mask_len] = 0.0
+            pos[start_idx : start_idx + mask_len] = 0.0
 
         # 4b) Random scattered frame dropout (25% chance)
         if np.random.rand() < 0.25:
@@ -616,9 +610,9 @@ class ISLDataset(Dataset):
 
         pos = seq[:, :FRAME_FEAT_DIM]
         left_raw = pos[:, :LANDMARK_DIM]
-        right_raw = pos[:, LANDMARK_DIM:2 * LANDMARK_DIM]
-        left_rel = pos[:, 2 * LANDMARK_DIM:3 * LANDMARK_DIM]
-        right_rel = pos[:, 3 * LANDMARK_DIM:4 * LANDMARK_DIM]
+        right_raw = pos[:, LANDMARK_DIM : 2 * LANDMARK_DIM]
+        left_rel = pos[:, 2 * LANDMARK_DIM : 3 * LANDMARK_DIM]
+        right_rel = pos[:, 3 * LANDMARK_DIM : 4 * LANDMARK_DIM]
 
         left_present = np.any(left_raw != 0.0, axis=1)
         right_present = np.any(right_raw != 0.0, axis=1)

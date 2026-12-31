@@ -114,6 +114,9 @@ ignore = [
   "E501",   # line too long (handled by black)
   "F401",   # imported but unused (common in __init__.py)
   "UP007",  # use X | Y for Union (Python 3.10+ only)
+  "UP035",  # typing.Dict/List/Tuple/Set compatibility
+  "E402",   # module level import not at top of file (sys.path / env setup)
+  "E741",   # ambiguous variable name
 ]
 
 [tool.ruff.lint.per-file-ignores]

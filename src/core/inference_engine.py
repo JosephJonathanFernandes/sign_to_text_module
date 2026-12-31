@@ -1,5 +1,6 @@
 from collections import Counter, deque
 
+
 class PredictionMomentum:
     """Simple momentum buffer: commit when a class appears >= commit_count
 
@@ -7,6 +8,7 @@ class PredictionMomentum:
     prediction when majority agreement, average confidence, and minimum
     occurrences are satisfied.
     """
+
     def __init__(self, window: int = 5, commit_count: int = 3, min_avg_conf: float = 0.6):
         self.window = window
         self.commit_count = commit_count

@@ -18,7 +18,6 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-
 pytestmark = pytest.mark.api
 
 NUM_FRAMES = 20
@@ -96,8 +95,7 @@ class TestPredictEndpoint:
         assert r.status_code == 422
 
     def test_predict_invalid_json_returns_422(self, client):
-        r = client.post("/predict", content="NOT_JSON",
-                        headers={"Content-Type": "application/json"})
+        r = client.post("/predict", content="NOT_JSON", headers={"Content-Type": "application/json"})
         assert r.status_code == 422
 
 
@@ -138,6 +136,7 @@ class TestValidateFeaturesEndpoint:
 class TestSchemas:
     def test_health_response_schema(self):
         from api.schemas import HealthResponse
+
         resp = HealthResponse(
             status="healthy",
             model_loaded=True,
@@ -151,13 +150,12 @@ class TestSchemas:
 
     def test_predict_request_schema(self):
         from api.schemas import PredictRequest
+
         req = PredictRequest(sequence=[[0.0] * 506] * 20)
         assert len(req.sequence) == 20
 
     def test_validate_features_response_schema(self):
         from api.schemas import ValidateFeaturesResponse
-        resp = ValidateFeaturesResponse(
-            valid=True, mae=0.0,
-            dimension_check=True, range_check=True, errors=[]
-        )
+
+        resp = ValidateFeaturesResponse(valid=True, mae=0.0, dimension_check=True, range_check=True, errors=[])
         assert resp.valid is True

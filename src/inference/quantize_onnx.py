@@ -44,7 +44,7 @@ def quantize_onnx(
 ) -> dict[str, Any]:
     """Quantize an ONNX model to INT8."""
     try:
-        from onnxruntime.quantization import quantize_dynamic, QuantType
+        from onnxruntime.quantization import QuantType, quantize_dynamic
     except ImportError:
         raise ImportError("onnxruntime[tools] is required for quantization")
 
@@ -128,7 +128,7 @@ def main() -> None:
     )
 
     print("=" * 80)
-    print(f"✓ Quantization successful")
+    print("✓ Quantization successful")
     print(f"  Output: {result['output_path']}")
     print(f"  FP32 size: {result['fp32_size_bytes'] / 1024 / 1024:.2f} MB")
     print(f"  INT8 size: {result['int8_size_bytes'] / 1024 / 1024:.2f} MB")

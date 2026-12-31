@@ -26,6 +26,7 @@ pytestmark = pytest.mark.unit
 # using config-driven parameters.
 # ─────────────────────────────────────────────────────────
 
+
 class MomentumSmoother:
     """
     Minimal reimplementation of the momentum-based temporal smoother
@@ -36,15 +37,15 @@ class MomentumSmoother:
 
     def __init__(self, config):
         li = config.live_inference
-        self.window = li.temporal_window_size         # 4
-        self.patience = li.temporal_patience          # 1
-        self.delta = li.temporal_delta                # 0.1
-        self.decay = li.temporal_decay_factor         # 0.3
-        self.momentum_window = li.momentum_window     # 3
+        self.window = li.temporal_window_size  # 4
+        self.patience = li.temporal_patience  # 1
+        self.delta = li.temporal_delta  # 0.1
+        self.decay = li.temporal_decay_factor  # 0.3
+        self.momentum_window = li.momentum_window  # 3
         self.commit_count = li.momentum_commit_count  # 2
-        self.min_conf = li.momentum_min_avg_conf      # 0.6
+        self.min_conf = li.momentum_min_avg_conf  # 0.6
 
-        self._history: list = []            # (class_idx, confidence) per frame
+        self._history: list = []  # (class_idx, confidence) per frame
         self._committed: str | None = None
 
     def update(self, class_idx: int, confidence: float, classes: list) -> str | None:
@@ -61,7 +62,7 @@ class MomentumSmoother:
             return None
 
         # Momentum vote: count occurrences of most common class in window
-        window = self._history[-self.momentum_window:]
+        window = self._history[-self.momentum_window :]
         class_votes: dict[int, list] = {}
         for cls, conf in window:
             class_votes.setdefault(cls, []).append(conf)
@@ -69,10 +70,7 @@ class MomentumSmoother:
         best_cls = max(class_votes, key=lambda c: len(class_votes[c]))
         votes = class_votes[best_cls]
 
-        if (
-            len(votes) >= self.commit_count
-            and (sum(votes) / len(votes)) >= self.min_conf
-        ):
+        if len(votes) >= self.commit_count and (sum(votes) / len(votes)) >= self.min_conf:
             word = classes[best_cls] if best_cls < len(classes) else str(best_cls)
             if word != self._committed:
                 self._committed = word
@@ -88,6 +86,7 @@ class MomentumSmoother:
 # ─────────────────────────────────────────────────────────
 # Fixtures
 # ─────────────────────────────────────────────────────────
+
 
 @pytest.fixture(scope="module")
 def smoother(config):
@@ -107,6 +106,7 @@ DUMMY_CLASSES = ["hello", "thank_you", "yes", "no", "please"]
 # Tests
 # ─────────────────────────────────────────────────────────
 
+
 class TestFlickerSuppression:
     def test_jitter_does_not_commit(self, fresh_smoother):
         """
@@ -114,53 +114,33 @@ class TestFlickerSuppression:
         Simulates movement epenthesis between two similar signs.
         """
         jitter = [(0, 0.4), (1, 0.4), (0, 0.4), (1, 0.3), (0, 0.4)]
-        results = [
-            fresh_smoother.update(cls, conf, DUMMY_CLASSES)
-            for cls, conf in jitter
-        ]
-        assert all(r is None for r in results), (
-            "Smoother incorrectly committed a word during pure jitter"
-        )
+        results = [fresh_smoother.update(cls, conf, DUMMY_CLASSES) for cls, conf in jitter]
+        assert all(r is None for r in results), "Smoother incorrectly committed a word during pure jitter"
 
     def test_stable_high_conf_commits(self, fresh_smoother):
         """
         A stable, high-confidence prediction repeated across the window should commit.
         """
         stable = [(0, 0.85)] * 4  # "hello" for 4 frames at 85% confidence
-        results = [
-            fresh_smoother.update(cls, conf, DUMMY_CLASSES)
-            for cls, conf in stable
-        ]
+        results = [fresh_smoother.update(cls, conf, DUMMY_CLASSES) for cls, conf in stable]
         # At least one of the last frames should commit
-        assert any(r == "hello" for r in results), (
-            "Smoother failed to commit a stable, high-confidence prediction"
-        )
+        assert any(r == "hello" for r in results), "Smoother failed to commit a stable, high-confidence prediction"
 
     def test_low_confidence_jitter_suppressed(self, fresh_smoother):
         """
         Jitter around the same class but below momentum_min_avg_conf should not commit.
         """
         low_conf = [(0, 0.3), (0, 0.4), (0, 0.35), (0, 0.3)]
-        results = [
-            fresh_smoother.update(cls, conf, DUMMY_CLASSES)
-            for cls, conf in low_conf
-        ]
-        assert all(r is None for r in results), (
-            "Smoother committed despite average confidence below threshold"
-        )
+        results = [fresh_smoother.update(cls, conf, DUMMY_CLASSES) for cls, conf in low_conf]
+        assert all(r is None for r in results), "Smoother committed despite average confidence below threshold"
 
     def test_rapid_class_switching_no_commit(self, fresh_smoother):
         """
         Rapidly switching between 3 different classes should not commit any word.
         """
         rapid_switch = [(0, 0.75), (1, 0.75), (2, 0.75), (0, 0.75), (1, 0.75)]
-        results = [
-            fresh_smoother.update(cls, conf, DUMMY_CLASSES)
-            for cls, conf in rapid_switch
-        ]
-        assert all(r is None for r in results), (
-            "Smoother committed during rapid class switching"
-        )
+        results = [fresh_smoother.update(cls, conf, DUMMY_CLASSES) for cls, conf in rapid_switch]
+        assert all(r is None for r in results), "Smoother committed during rapid class switching"
 
 
 class TestMomentumCommit:
@@ -168,15 +148,10 @@ class TestMomentumCommit:
         """
         Fewer than momentum_commit_count votes for a class should not commit.
         """
-        li = config.live_inference
-        commit_count = li.momentum_commit_count  # 2
 
         # Only 1 vote in the window, below commit_count
         sequence = [(0, 0.9), (1, 0.9), (0, 0.9)]
-        results = [
-            fresh_smoother.update(cls, conf, DUMMY_CLASSES)
-            for cls, conf in sequence
-        ]
+        results = [fresh_smoother.update(cls, conf, DUMMY_CLASSES) for cls, conf in sequence]
         # 0 appears 2× in last 3 → meets commit_count=2, so it should commit
         assert any(r == "hello" for r in results)
 
@@ -184,20 +159,14 @@ class TestMomentumCommit:
         """Class dominating the momentum window commits after sufficient votes."""
         # "yes" (class 2) appears 3× in window of 3
         sequence = [(2, 0.8), (2, 0.8), (2, 0.8)]
-        results = [
-            fresh_smoother.update(cls, conf, DUMMY_CLASSES)
-            for cls, conf in sequence
-        ]
+        results = [fresh_smoother.update(cls, conf, DUMMY_CLASSES) for cls, conf in sequence]
         assert any(r == "yes" for r in results)
 
     def test_same_word_not_committed_twice(self, fresh_smoother):
         """Same committed word should not be re-committed consecutively."""
         # Fill window with "hello"
         sequence = [(0, 0.85)] * 6
-        results = [
-            fresh_smoother.update(cls, conf, DUMMY_CLASSES)
-            for cls, conf in sequence
-        ]
+        results = [fresh_smoother.update(cls, conf, DUMMY_CLASSES) for cls, conf in sequence]
         committed = [r for r in results if r is not None]
         # Should commit at most once per sign
         hello_count = committed.count("hello")
@@ -220,10 +189,7 @@ class TestSmootherReset:
         """After reset, the smoother should be able to commit a new word."""
         fresh_smoother.reset()
         sequence = [(1, 0.9)] * 4
-        results = [
-            fresh_smoother.update(cls, conf, DUMMY_CLASSES)
-            for cls, conf in sequence
-        ]
+        results = [fresh_smoother.update(cls, conf, DUMMY_CLASSES) for cls, conf in sequence]
         assert any(r == "thank_you" for r in results)
 
 

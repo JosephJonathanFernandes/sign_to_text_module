@@ -10,6 +10,7 @@ Usage:
 
 All augmentations preserve the feature layout and final shape.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -55,12 +56,7 @@ def _is_webcam_file(filename: str) -> bool:
 def _is_base_webcam_file(filename: str) -> bool:
     """Return True only for original webcam samples, not generated derivatives."""
     name = filename.lower()
-    return (
-        "webcam" in name
-        and "_aug_" not in name
-        and "_merge_" not in name
-        and "_mrg_" not in name
-    )
+    return "webcam" in name and "_aug_" not in name and "_merge_" not in name and "_mrg_" not in name
 
 
 def _compact_sample_stem(filename: str, max_len: int = 28) -> str:
@@ -97,7 +93,7 @@ def _split_pos_vel(seq: np.ndarray):
     feat_dim = seq.shape[1]
     if USE_VELOCITY and feat_dim >= FRAME_FEAT_DIM * 2:
         pos = seq[:, :FRAME_FEAT_DIM].astype(np.float32)
-        vel = seq[:, FRAME_FEAT_DIM:FRAME_FEAT_DIM * 2].astype(np.float32)
+        vel = seq[:, FRAME_FEAT_DIM : FRAME_FEAT_DIM * 2].astype(np.float32)
         return pos, vel
     # No explicit velocity stored
     pos = seq[:, :FRAME_FEAT_DIM].astype(np.float32)
@@ -114,7 +110,7 @@ def _recompute_velocity(pos: np.ndarray) -> np.ndarray:
     return vel
 
 
-def _pack_seq(pos: np.ndarray, vel: Optional[np.ndarray]) -> np.ndarray:
+def _pack_seq(pos: np.ndarray, vel: np.ndarray | None) -> np.ndarray:
     """Pack pos and optional vel back into (T, INPUT_SIZE) sequence.
     Pads to INPUT_SIZE if needed.
     """
@@ -170,12 +166,12 @@ def temporal_speed_variation(seq: np.ndarray, speed_factor: float) -> np.ndarray
     t_stretched = np.clip(t_stretched, 0.0, 1.0)
 
     # Interpolate position features across time for each feature dim
-    f = interpolate.interp1d(t_orig, pos, axis=0, kind='linear', bounds_error=False, fill_value='extrapolate')
+    f = interpolate.interp1d(t_orig, pos, axis=0, kind="linear", bounds_error=False, fill_value="extrapolate")
     stretched = f(t_stretched)
 
     # Now resample back to NUM_FRAMES
     t_new = np.linspace(0.0, 1.0, NUM_FRAMES)
-    f2 = interpolate.interp1d(np.linspace(0.0, 1.0, stretched.shape[0]), stretched, axis=0, kind='linear')
+    f2 = interpolate.interp1d(np.linspace(0.0, 1.0, stretched.shape[0]), stretched, axis=0, kind="linear")
     pos_new = f2(t_new)
 
     # Recompute velocity for consistency
@@ -196,7 +192,7 @@ def spatial_noise_injection(seq: np.ndarray, sigma: float = 0.01) -> np.ndarray:
     return _pack_seq(pos_noisy, vel_new)
 
 
-def random_translation(seq: np.ndarray, tx: Optional[float] = None, ty: Optional[float] = None) -> np.ndarray:
+def random_translation(seq: np.ndarray, tx: float | None = None, ty: float | None = None) -> np.ndarray:
     """Apply a small translation to x and y coordinates across all frames.
 
     If tx/ty not provided, pick random small offsets.
@@ -223,7 +219,7 @@ def random_translation(seq: np.ndarray, tx: Optional[float] = None, ty: Optional
     return _pack_seq(pos_t, vel_new)
 
 
-def random_scaling(seq: np.ndarray, scale: Optional[float] = None, center_mode: str = 'mean') -> np.ndarray:
+def random_scaling(seq: np.ndarray, scale: float | None = None, center_mode: str = "mean") -> np.ndarray:
     """Scale coordinates around a chosen center (mean or wrist) to simulate distance.
 
     center_mode: 'mean' uses per-frame mean across position dims; 'wrist' uses wrist landmark (index 0)
@@ -245,7 +241,7 @@ def random_scaling(seq: np.ndarray, scale: Optional[float] = None, center_mode: 
             continue
 
         arr = frame.reshape(-1, 3)
-        if center_mode == 'wrist' and arr.shape[0] >= 1:
+        if center_mode == "wrist" and arr.shape[0] >= 1:
             center_pt = arr[0].copy()
         else:
             center_pt = arr.mean(axis=0)
@@ -257,7 +253,7 @@ def random_scaling(seq: np.ndarray, scale: Optional[float] = None, center_mode: 
     return _pack_seq(pos_s, vel_new)
 
 
-def frame_drop_and_interpolate(seq: np.ndarray, n_drop: Optional[int] = None) -> np.ndarray:
+def frame_drop_and_interpolate(seq: np.ndarray, n_drop: int | None = None) -> np.ndarray:
     """Randomly drop (zero out) up to n_drop frames, then fill via linear interpolation.
 
     We explicitly set dropped frames to NaN then interpolate each feature across time.
@@ -282,7 +278,7 @@ def frame_drop_and_interpolate(seq: np.ndarray, n_drop: Optional[int] = None) ->
         if nans.any():
             valid_x = np.where(~nans)[0]
             valid_y = col[valid_x]
-            f = interpolate.interp1d(valid_x, valid_y, kind='linear', bounds_error=False, fill_value='extrapolate')
+            f = interpolate.interp1d(valid_x, valid_y, kind="linear", bounds_error=False, fill_value="extrapolate")
             interp_vals = f(np.where(nans)[0])
             col[nans] = interp_vals
             pos_d[:, dim] = col
@@ -291,7 +287,7 @@ def frame_drop_and_interpolate(seq: np.ndarray, n_drop: Optional[int] = None) ->
     return _pack_seq(pos_d, vel_new)
 
 
-def full_frame_blackout(seq: np.ndarray, n_drop: Optional[int] = None) -> np.ndarray:
+def full_frame_blackout(seq: np.ndarray, n_drop: int | None = None) -> np.ndarray:
     """Randomly drop (zero out) up to n_drop frames without interpolation.
 
     Simulates complete tracking failure where MediaPipe returns empty arrays.
@@ -307,7 +303,6 @@ def full_frame_blackout(seq: np.ndarray, n_drop: Optional[int] = None) -> np.nda
 
     vel_new = _recompute_velocity(pos_d) if vel is not None else None
     return _pack_seq(pos_d, vel_new)
-
 
 
 def horizontal_flip(seq: np.ndarray) -> np.ndarray:
@@ -327,18 +322,18 @@ def horizontal_flip(seq: np.ndarray) -> np.ndarray:
     if blocks >= 4:
         # common ordering: left_raw(0), right_raw(1), left_rel(2), right_rel(3)
         # swap 0<->1 and 2<->3
-        pos_f[:, 0:LANDMARK_DIM], pos_f[:, LANDMARK_DIM:2 * LANDMARK_DIM] = (
-            pos_f[:, LANDMARK_DIM:2 * LANDMARK_DIM].copy(),
+        pos_f[:, 0:LANDMARK_DIM], pos_f[:, LANDMARK_DIM : 2 * LANDMARK_DIM] = (
+            pos_f[:, LANDMARK_DIM : 2 * LANDMARK_DIM].copy(),
             pos_f[:, 0:LANDMARK_DIM].copy(),
         )
-        pos_f[:, 2 * LANDMARK_DIM:3 * LANDMARK_DIM], pos_f[:, 3 * LANDMARK_DIM:4 * LANDMARK_DIM] = (
-            pos_f[:, 3 * LANDMARK_DIM:4 * LANDMARK_DIM].copy(),
-            pos_f[:, 2 * LANDMARK_DIM:3 * LANDMARK_DIM].copy(),
+        pos_f[:, 2 * LANDMARK_DIM : 3 * LANDMARK_DIM], pos_f[:, 3 * LANDMARK_DIM : 4 * LANDMARK_DIM] = (
+            pos_f[:, 3 * LANDMARK_DIM : 4 * LANDMARK_DIM].copy(),
+            pos_f[:, 2 * LANDMARK_DIM : 3 * LANDMARK_DIM].copy(),
         )
     elif blocks >= 2:
         # fallback: only raw blocks present
-        pos_f[:, 0:LANDMARK_DIM], pos_f[:, LANDMARK_DIM:2 * LANDMARK_DIM] = (
-            pos_f[:, LANDMARK_DIM:2 * LANDMARK_DIM].copy(),
+        pos_f[:, 0:LANDMARK_DIM], pos_f[:, LANDMARK_DIM : 2 * LANDMARK_DIM] = (
+            pos_f[:, LANDMARK_DIM : 2 * LANDMARK_DIM].copy(),
             pos_f[:, 0:LANDMARK_DIM].copy(),
         )
 
@@ -358,7 +353,6 @@ def simulate_new_person(seq: np.ndarray) -> np.ndarray:
     consistent bias to emulate different finger lengths and posture.
     """
     pos, vel = _split_pos_vel(seq)
-
 
     # Handle possible trailing non-landmark dims (e.g., proximity)
     total_dims = pos.shape[1]
@@ -444,117 +438,117 @@ def simulate_face_anchor_shift(seq: np.ndarray) -> np.ndarray:
     return _pack_seq(pos_new, vel_new)
 
 
-def landmark_3d_rotation(seq: np.ndarray, axis: str = 'z', angle: Optional[float] = None) -> np.ndarray:
+def landmark_3d_rotation(seq: np.ndarray, axis: str = "z", angle: float | None = None) -> np.ndarray:
     """Apply 3D rotation to landmark coordinates around specified axis (x, y, or z).
-    
+
     Simulates camera angle changes or hand rotation in 3D space.
     axis: 'x', 'y', or 'z' (random if not specified)
     angle: rotation angle in degrees (random in ±15 degrees if not specified)
     """
     pos, vel = _split_pos_vel(seq)
-    
-    if axis is None or not isinstance(axis, str) or axis.lower() not in ['x', 'y', 'z']:
-        axis = np.random.choice(['x', 'y', 'z'])
+
+    if axis is None or not isinstance(axis, str) or axis.lower() not in ["x", "y", "z"]:
+        axis = np.random.choice(["x", "y", "z"])
     else:
         axis = axis.lower()
-    
+
     if angle is None:
         angle = np.random.uniform(-15, 15)
-    
+
     angle_rad = np.radians(float(angle))
     cos_a = np.cos(angle_rad)
     sin_a = np.sin(angle_rad)
-    
+
     total_dims = pos.shape[1]
     landmark_coords = (total_dims // 3) * 3
-    
+
     if landmark_coords <= 0:
         pos_new = pos.copy()
     else:
         n_landmarks = landmark_coords // 3
         landmark_block = pos[:, :landmark_coords].copy().reshape(NUM_FRAMES, n_landmarks, 3)
-        
+
         # Apply rotation matrix
         for t in range(NUM_FRAMES):
             for i in range(n_landmarks):
                 x, y, z = landmark_block[t, i]
-                
-                if axis == 'x':
+
+                if axis == "x":
                     # Rotation around X axis
                     y_new = y * cos_a - z * sin_a
                     z_new = y * sin_a + z * cos_a
                     landmark_block[t, i] = [x, y_new, z_new]
-                elif axis == 'y':
+                elif axis == "y":
                     # Rotation around Y axis
                     x_new = x * cos_a + z * sin_a
                     z_new = -x * sin_a + z * cos_a
                     landmark_block[t, i] = [x_new, y, z_new]
-                elif axis == 'z':
+                elif axis == "z":
                     # Rotation around Z axis (most common)
                     x_new = x * cos_a - y * sin_a
                     y_new = x * sin_a + y * cos_a
                     landmark_block[t, i] = [x_new, y_new, z]
-        
+
         landmark_flat = landmark_block.reshape(NUM_FRAMES, -1)
         if landmark_coords < total_dims:
             tail = pos[:, landmark_coords:]
             pos_new = np.concatenate([landmark_flat, tail], axis=1)
         else:
             pos_new = landmark_flat
-    
+
     vel_new = _recompute_velocity(pos_new) if vel is not None else None
     return _pack_seq(pos_new, vel_new)
 
 
-def landmark_pixel_dropout(seq: np.ndarray, dropout_rate: Optional[float] = None) -> np.ndarray:
+def landmark_pixel_dropout(seq: np.ndarray, dropout_rate: float | None = None) -> np.ndarray:
     """Randomly drop (zero out) individual landmarks, simulating missing detection.
-    
+
     dropout_rate: fraction of landmarks to drop (default: random 0.05-0.15)
     """
     pos, vel = _split_pos_vel(seq)
-    
+
     if dropout_rate is None:
         dropout_rate = np.random.uniform(0.05, 0.15)
-    
+
     total_dims = pos.shape[1]
     landmark_coords = (total_dims // 3) * 3
-    
+
     if landmark_coords <= 0:
         pos_new = pos.copy()
     else:
         n_landmarks = landmark_coords // 3
         num_to_drop = max(1, int(np.ceil(n_landmarks * dropout_rate)))
         drop_indices = np.random.choice(n_landmarks, num_to_drop, replace=False)
-        
+
         landmark_block = pos[:, :landmark_coords].copy().reshape(NUM_FRAMES, n_landmarks, 3)
         for idx in drop_indices:
             landmark_block[:, idx, :] = 0.0  # Zero out the landmark
-        
+
         landmark_flat = landmark_block.reshape(NUM_FRAMES, -1)
         if landmark_coords < total_dims:
             tail = pos[:, landmark_coords:]
             pos_new = np.concatenate([landmark_flat, tail], axis=1)
         else:
             pos_new = landmark_flat
-    
+
     vel_new = _recompute_velocity(pos_new) if vel is not None else None
     return _pack_seq(pos_new, vel_new)
 
 
-def landmark_coarse_dropout(seq: np.ndarray, block_size: Optional[int] = None) -> np.ndarray:
+def landmark_coarse_dropout(seq: np.ndarray, block_size: int | None = None) -> np.ndarray:
     """Drop a contiguous block of landmarks (like DropBlock for sequences).
-    
+
     Simulates occlusion or partial hand loss. Zeros out a random range of landmarks.
     block_size: number of consecutive landmarks to drop (default: random 2-6)
     """
     pos, vel = _split_pos_vel(seq)
-    
+
     if block_size is None:
         block_size = np.random.randint(2, 7)
-    
+
     total_dims = pos.shape[1]
     landmark_coords = (total_dims // 3) * 3
-    
+
     if landmark_coords <= 0:
         pos_new = pos.copy()
     else:
@@ -566,61 +560,61 @@ def landmark_coarse_dropout(seq: np.ndarray, block_size: Optional[int] = None) -
         else:
             start_idx = np.random.randint(0, n_landmarks - block_size + 1)
             end_idx = start_idx + block_size
-            
+
             landmark_block = pos[:, :landmark_coords].copy().reshape(NUM_FRAMES, n_landmarks, 3)
             landmark_block[:, start_idx:end_idx, :] = 0.0  # Zero out block
-            
+
             landmark_flat = landmark_block.reshape(NUM_FRAMES, -1)
             if landmark_coords < total_dims:
                 tail = pos[:, landmark_coords:]
                 pos_new = np.concatenate([landmark_flat, tail], axis=1)
             else:
                 pos_new = landmark_flat
-    
+
     vel_new = _recompute_velocity(pos_new) if vel is not None else None
     return _pack_seq(pos_new, vel_new)
 
 
-def landmark_fog_noise(seq: np.ndarray, intensity: Optional[float] = None) -> np.ndarray:
+def landmark_fog_noise(seq: np.ndarray, intensity: float | None = None) -> np.ndarray:
     """Add enhanced noise to simulate poor visibility (fog-like effect).
-    
+
     intensity: noise standard deviation (default: random 0.03-0.08)
     """
     pos, vel = _split_pos_vel(seq)
-    
+
     if intensity is None:
         intensity = np.random.uniform(0.03, 0.08)
-    
+
     # Add heavier Gaussian noise
     noise = np.random.randn(*pos.shape).astype(np.float32) * float(intensity)
     pos_noisy = pos + noise
-    
+
     vel_new = _recompute_velocity(pos_noisy) if vel is not None else None
     return _pack_seq(pos_noisy, vel_new)
 
 
-def landmark_brightness_contrast(seq: np.ndarray, scale: Optional[float] = None) -> np.ndarray:
+def landmark_brightness_contrast(seq: np.ndarray, scale: float | None = None) -> np.ndarray:
     """Scale landmark magnitudes to simulate brightness/contrast changes.
-    
+
     Increases or decreases the spread of landmark values around their mean.
     scale: multiplier for contrast (default: random 0.85-1.15)
     """
     pos, vel = _split_pos_vel(seq)
-    
+
     if scale is None:
         scale = np.random.uniform(0.85, 1.15)
-    
+
     # Compute per-frame mean
     pos_new = pos.copy()
     for t in range(NUM_FRAMES):
         frame_mean = pos_new[t].mean()
         pos_new[t] = (pos_new[t] - frame_mean) * float(scale) + frame_mean
-    
+
     vel_new = _recompute_velocity(pos_new) if vel is not None else None
     return _pack_seq(pos_new, vel_new)
 
 
-def time_shift_with_wrap_or_pad(seq: np.ndarray, max_shift: int = 3, mode: Optional[str] = None) -> np.ndarray:
+def time_shift_with_wrap_or_pad(seq: np.ndarray, max_shift: int = 3, mode: str | None = None) -> np.ndarray:
     """Shift sequence in time using wrap-around or zero-padding.
 
     mode:
@@ -650,14 +644,15 @@ def time_shift_with_wrap_or_pad(seq: np.ndarray, max_shift: int = 3, mode: Optio
             pos_new[shift:] = pos[:-shift]
         else:
             k = -shift
-            pos_new[:T - k] = pos[k:]
+            pos_new[: T - k] = pos[k:]
 
     vel_new = _recompute_velocity(pos_new) if vel is not None else None
     return _pack_seq(pos_new, vel_new)
 
 
-def piecewise_temporal_warp(seq: np.ndarray, n_segments: int = 3,
-                            speed_min: float = 0.72, speed_max: float = 1.35) -> np.ndarray:
+def piecewise_temporal_warp(
+    seq: np.ndarray, n_segments: int = 3, speed_min: float = 0.72, speed_max: float = 1.35
+) -> np.ndarray:
     """Apply piecewise speed changes over different temporal segments.
 
     Each segment is stretched/compressed independently, then the result is
@@ -676,11 +671,11 @@ def piecewise_temporal_warp(seq: np.ndarray, n_segments: int = 3,
         cut_points = np.sort(np.random.choice(candidates, n_segments - 1, replace=False))
     bounds = np.concatenate(([0], cut_points, [T - 1]))
 
-    warped_parts: List[np.ndarray] = []
+    warped_parts: list[np.ndarray] = []
     for i in range(len(bounds) - 1):
         start = int(bounds[i])
         end = int(bounds[i + 1])
-        seg = pos[start:end + 1]
+        seg = pos[start : end + 1]
         seg_len = seg.shape[0]
         if seg_len <= 1:
             continue
@@ -721,7 +716,7 @@ def _scale_finger_group(block: np.ndarray, finger_scales: dict) -> np.ndarray:
     for finger_name, idxs in _FINGER_GROUPS.items():
         root_idx = idxs[0]
         scale = float(finger_scales[finger_name])
-        root = arr[:, root_idx:root_idx + 1, :]
+        root = arr[:, root_idx : root_idx + 1, :]
         arr[:, idxs, :] = root + (arr[:, idxs, :] - root) * scale
     return arr.reshape(block.shape[0], -1)
 
@@ -777,15 +772,15 @@ def wrist_trajectory_drift(seq: np.ndarray, max_drift_xy: float = 0.03, max_drif
 
     triples = pos_new.shape[1] // 3
     if triples > 0:
-        xyz = pos_new[:, :triples * 3].reshape(T, triples, 3)
+        xyz = pos_new[:, : triples * 3].reshape(T, triples, 3)
         xyz += drift[:, None, :]
-        pos_new[:, :triples * 3] = xyz.reshape(T, -1)
+        pos_new[:, : triples * 3] = xyz.reshape(T, -1)
 
     vel_new = _recompute_velocity(pos_new) if vel is not None else None
     return _pack_seq(pos_new, vel_new)
 
 
-def _mask_landmarks_in_block(block: np.ndarray, landmark_indices: List[int], time_indices: np.ndarray) -> np.ndarray:
+def _mask_landmarks_in_block(block: np.ndarray, landmark_indices: list[int], time_indices: np.ndarray) -> np.ndarray:
     """Mask selected landmarks in a hand block (T, 63) at selected timesteps."""
     arr = block.reshape(block.shape[0], 21, 3).copy()
     arr[np.asarray(time_indices, dtype=np.int32)[:, None], np.asarray(landmark_indices, dtype=np.int32), :] = 0.0
@@ -832,7 +827,9 @@ def landmark_confidence_masking(seq: np.ndarray) -> np.ndarray:
             pos_new[:, rel_slice] = _mask_landmarks_in_block(pos_new[:, rel_slice], all_landmarks, time_window)
 
     elif pattern == "staggered_fingers":
-        selected_hands = hand_blocks if np.random.rand() < 0.4 else [hand_blocks[np.random.randint(0, len(hand_blocks))]]
+        selected_hands = (
+            hand_blocks if np.random.rand() < 0.4 else [hand_blocks[np.random.randint(0, len(hand_blocks))]]
+        )
         finger_names = list(_FINGER_GROUPS.keys())
         chosen = np.random.choice(finger_names, size=2, replace=False)
         for _, raw_slice, rel_slice in selected_hands:
@@ -857,7 +854,7 @@ def landmark_confidence_masking(seq: np.ndarray) -> np.ndarray:
     return _pack_seq(pos_new, vel_new)
 
 
-def augment_sequence(sequence: np.ndarray, variants: int = DEFAULT_AUGMENT_VARIANTS) -> List[np.ndarray]:
+def augment_sequence(sequence: np.ndarray, variants: int = DEFAULT_AUGMENT_VARIANTS) -> list[np.ndarray]:
     """Generate a fixed ordered set of landmark augmentations.
 
     This is deterministic in variant selection: each output corresponds to one
@@ -887,7 +884,7 @@ def augment_sequence(sequence: np.ndarray, variants: int = DEFAULT_AUGMENT_VARIA
     ]
 
     limit = len(fixed_variants) if variants is None or variants <= 0 else min(int(variants), len(fixed_variants))
-    out: List[np.ndarray] = []
+    out: list[np.ndarray] = []
 
     for variant_name, fn in fixed_variants[:limit]:
         s = sequence.copy()
@@ -900,12 +897,14 @@ def augment_sequence(sequence: np.ndarray, variants: int = DEFAULT_AUGMENT_VARIA
     return out
 
 
-def augment_dataset(input_dir: str, output_dir: Optional[str] = None, augment_per_sample: int = 3, class_only: Optional[str] = None):
+def augment_dataset(
+    input_dir: str, output_dir: str | None = None, augment_per_sample: int = 3, class_only: str | None = None
+):
     """Augment all .npy files under `input_dir` class subfolders.
 
     Saves augmented files into same class folders under `output_dir` (defaults
     to `input_dir`). Original files are left untouched.
-    
+
     Args:
         class_only: If set, only process this specific class folder (supports partial matching).
     """
@@ -913,11 +912,13 @@ def augment_dataset(input_dir: str, output_dir: Optional[str] = None, augment_pe
         output_dir = input_dir
 
     all_classes = sorted(os.listdir(input_dir))
-    
+
     if class_only:
         matching = [c for c in all_classes if c == class_only]
         if not matching:
-            raise ValueError(f"Class '{class_only}' not found in {input_dir}. Available: {', '.join(all_classes[:5])}...")
+            raise ValueError(
+                f"Class '{class_only}' not found in {input_dir}. Available: {', '.join(all_classes[:5])}..."
+            )
         classes_to_process = matching
     else:
         classes_to_process = all_classes
@@ -930,7 +931,7 @@ def augment_dataset(input_dir: str, output_dir: Optional[str] = None, augment_pe
         os.makedirs(cls_out, exist_ok=True)
 
         for fname in sorted(os.listdir(cls_in)):
-            if not fname.endswith('.npy'):
+            if not fname.endswith(".npy"):
                 continue
             if not _is_base_webcam_file(fname):
                 continue
@@ -951,14 +952,21 @@ def augment_dataset(input_dir: str, output_dir: Optional[str] = None, augment_pe
         print(f"[Augment] Saved augmented samples for class '{cls}' to '{cls_out}'")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description='Augment processed landmark dataset')
-    parser.add_argument('input_dir', nargs='?', default=cfg.paths.processed_dir)
-    parser.add_argument('--output_dir', default=None)
-    parser.add_argument('--n', type=int, default=DEFAULT_AUGMENT_VARIANTS, help='augmentations per sample (fixed ordered variants)')
-    parser.add_argument('--class', dest='class_only', default=None, help='only augment this specific class (supports partial name matching)')
+    parser = argparse.ArgumentParser(description="Augment processed landmark dataset")
+    parser.add_argument("input_dir", nargs="?", default=cfg.paths.processed_dir)
+    parser.add_argument("--output_dir", default=None)
+    parser.add_argument(
+        "--n", type=int, default=DEFAULT_AUGMENT_VARIANTS, help="augmentations per sample (fixed ordered variants)"
+    )
+    parser.add_argument(
+        "--class",
+        dest="class_only",
+        default=None,
+        help="only augment this specific class (supports partial name matching)",
+    )
     args = parser.parse_args()
 
     augment_dataset(args.input_dir, args.output_dir, augment_per_sample=args.n, class_only=args.class_only)

@@ -9,10 +9,10 @@ to enable ONNX inference while maintaining full backward compatibility.
 Usage:
     from src.inference.ensemble import load_ensemble, ensemble_predict
     from src.inference.onnx_ensemble_integration import load_ensemble_with_onnx
-    
+
     # Option 1: Use existing PyTorch ensemble (unchanged)
     models, classes, num_classes = load_ensemble()
-    
+
     # Option 2: Use ONNX ensemble (new)
     models, classes, num_classes = load_ensemble_with_onnx()
 """
@@ -69,15 +69,15 @@ def load_ensemble_with_onnx(
     if os.path.isfile(meta_path):
         try:
             import json
-            with open(meta_path, "r", encoding="utf-8") as mf:
+
+            with open(meta_path, encoding="utf-8") as mf:
                 current_classes = json.load(mf).get("checkpoint", {}).get("classes", [])
         except Exception as e:
             logger.warning(f"Could not read classes from {meta_path}: {e}")
     if not current_classes and os.path.isdir(PROCESSED_DIR):
-        current_classes = sorted([
-            d for d in os.listdir(PROCESSED_DIR)
-            if os.path.isdir(os.path.join(PROCESSED_DIR, d))
-        ])
+        current_classes = sorted(
+            [d for d in os.listdir(PROCESSED_DIR) if os.path.isdir(os.path.join(PROCESSED_DIR, d))]
+        )
 
     search_roots = [models_dir, ENSEMBLE_DIR]
     print("[ONNX Ensemble] Scanning roots:")
@@ -101,10 +101,7 @@ def load_ensemble_with_onnx(
         logger.warning(f"No ONNX/PyTorch models found in {ENSEMBLE_DIR}")
         return [], current_classes, len(current_classes)
 
-    logger.info(
-        f"[ONNX Ensemble] Loaded {meta['pytorch_models']} PyTorch + "
-        f"{meta['onnx_models']} ONNX models"
-    )
+    logger.info(f"[ONNX Ensemble] Loaded {meta['pytorch_models']} PyTorch + " f"{meta['onnx_models']} ONNX models")
 
     selected_artifacts = meta.get("selected_artifacts", [])
     if selected_artifacts:
@@ -116,7 +113,9 @@ def load_ensemble_with_onnx(
     if models:
         print("[ONNX Ensemble] Final model order:")
         for idx, model in enumerate(models, start=1):
-            model_name = getattr(model, "name", None) or getattr(getattr(model, "model", None), "onnx_path", None) or "unknown"
+            model_name = (
+                getattr(model, "name", None) or getattr(getattr(model, "model", None), "onnx_path", None) or "unknown"
+            )
             print(f"  {idx}. {os.path.basename(str(model_name))}")
 
     return models, current_classes, len(current_classes)

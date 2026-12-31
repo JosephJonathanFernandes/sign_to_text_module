@@ -10,18 +10,19 @@ Tests:
 
 import pytest
 
-
 pytestmark = pytest.mark.unit
 
 
 class TestConfigInstantiation:
     def test_get_config_returns_instance(self):
         from src.core.config import get_config
+
         cfg = get_config()
         assert cfg is not None
 
     def test_config_is_singleton(self):
         from src.core.config import get_config
+
         cfg1 = get_config()
         cfg2 = get_config()
         assert cfg1 is cfg2
@@ -65,9 +66,6 @@ class TestFeatureDimensions:
     def test_proximity_index(self, config):
         # proximity is the last element of the spatial block: index 252
         assert config.frame_features.proximity_index == 252
-
-
-
 
 
 class TestModelConfig:

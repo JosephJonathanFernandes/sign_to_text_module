@@ -1,6 +1,8 @@
-import cv2
 import threading
 import time
+
+import cv2
+
 
 class CameraThread:
     def __init__(self, src=0):
@@ -36,7 +38,7 @@ class CameraThread:
     def release(self):
         self.running = False
         try:
-            if hasattr(self, 'thread'):
+            if hasattr(self, "thread"):
                 self.thread.join(timeout=1.0)
         except Exception:
             pass

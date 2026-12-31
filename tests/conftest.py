@@ -9,15 +9,16 @@ Usage:
 import numpy as np
 import pytest
 
-
 # ─────────────────────────────────────────────────────────────────
 # Config fixtures
 # ─────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture(scope="session")
 def config():
     """Return a validated Config instance."""
     from src.core.config import get_config
+
     cfg = get_config()
     cfg.validate()
     return cfg
@@ -41,6 +42,7 @@ def spatial_dim(config):
 # ─────────────────────────────────────────────────────────────────
 # Data fixtures
 # ─────────────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def dummy_sequence(num_frames, input_size):

@@ -16,26 +16,26 @@ PHASE 3: LIVE INFERENCE OPTIMIZATION
 - All settings controlled through config.live_inference
 """
 
-import cv2
-import numpy as np
-from collections import Counter, deque
-import mediapipe as mp
-import torch
 import os
-import time
 import threading
+import time
+from collections import Counter, deque
 
-from src.utils.profiling import get_profiler, profile_section, start_frame, end_frame, record_inference
+import cv2
+import mediapipe as mp
+import numpy as np
+import torch
 
 from src.core.config import get_config
+from src.inference.onnx_ensemble_integration import (
+    check_onnx_models_available,
+    ensemble_predict_with_onnx,
+    load_ensemble_with_onnx,
+)
 from src.inference.pseudo_buffer import PseudoLabelBuffer
 from src.training.adapter_model import AdapterModel, AdapterTrainer
 from src.training.adapter_training import AdapterTrainingManager
-from src.inference.onnx_ensemble_integration import (
-    load_ensemble_with_onnx,
-    ensemble_predict_with_onnx,
-    check_onnx_models_available,
-)
+from src.utils.profiling import end_frame, get_profiler, profile_section, record_inference, start_frame
 
 cfg = get_config()
 
@@ -102,20 +102,19 @@ ADAPTER_MIN_SAVED_SAMPLES = cfg.live_inference.adapter_min_saved_samples
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"[Adapter] Using device: {DEVICE}")
 
-from src.preprocessing.preprocess import (
-    _normalize_landmarks,
-    _add_velocity,
-    create_landmarker,
-    create_face_landmarker,
-    extract_landmarks_with_face_relative,
-)
+import json
+
+from src.config.continuous_signing import COMMIT_THRESHOLD, HYSTERESIS_MARGIN
+from src.inference.hand_selector import HandSelector
 from src.inference.sentence_builder import SentenceBuilder
 from src.inference.temporal_postprocessor import TemporalPostProcessor
-from src.inference.hand_selector import HandSelector
-from src.config.continuous_signing import HYSTERESIS_MARGIN, COMMIT_THRESHOLD
-
-import os
-import json
+from src.preprocessing.preprocess import (
+    _add_velocity,
+    _normalize_landmarks,
+    create_face_landmarker,
+    create_landmarker,
+    extract_landmarks_with_face_relative,
+)
 
 HEURISTIC_WEIGHTS = {
     "hand_count": 0.6,
@@ -123,13 +122,13 @@ HEURISTIC_WEIGHTS = {
     "hand_shape": 0.7,
     "location": 0.8,
     "finger_state": 0.5,
-    "orientation": 0.85
+    "orientation": 0.85,
 }
 
 heuristic_metadata = {}
 try:
     _json_path = os.path.join(cfg.paths.base_dir, "..", "..", "data", "hand_sign_classification.json")
-    with open(_json_path, "r") as _f:
+    with open(_json_path) as _f:
         heuristic_metadata = json.load(_f).get("signs", {})
     print(f"[Heuristics] Loaded metadata for {len(heuristic_metadata)} classes")
 except Exception as e:
@@ -137,42 +136,19 @@ except Exception as e:
 
 from src.core.camera_manager import CameraThread
 from src.core.inference_engine import PredictionMomentum
+from src.core.landmark_processor import detect_person_boxes, landmarks_to_bbox, landmarks_to_numpy, wrist_point_px
 from src.core.motion_tracker import (
-    calculate_hand_motion, detect_hand_drift, calculate_dynamic_threshold,
-    is_motion_gating_active, compute_transition_movement
+    calculate_dynamic_threshold,
+    calculate_hand_motion,
+    compute_transition_movement,
+    detect_hand_drift,
+    is_motion_gating_active,
 )
-from src.core.landmark_processor import (
-    landmarks_to_numpy, landmarks_to_bbox, wrist_point_px, detect_person_boxes
-)
-from src.ui.renderer import draw_landmarks, CYAN, ORANGE, BLUE, RED, GREEN, WHITE, YELLOW, BLACK
-
-
+from src.ui.renderer import BLACK, BLUE, CYAN, GREEN, ORANGE, RED, WHITE, YELLOW, draw_landmarks
 
 # ── Hand landmark drawing connections ──
 
 # Colors
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def _log_adapter_skip(pipeline_log, trigger_label: str, reason: str, **details):
@@ -189,36 +165,36 @@ def _log_adapter_skip(pipeline_log, trigger_label: str, reason: str, **details):
 def _compute_adaptive_thresholds(elapsed_seconds: float, base_interval: int, base_min_saved: int):
     """
     Auto-tune adapter training thresholds based on session duration.
-    
+
     If session is short (< 2 min), aggressively lower thresholds to enable training before exit.
     If session is long, use normal thresholds.
-    
+
     Args:
         elapsed_seconds: Time since session start
         base_interval: Normal training interval
         base_min_saved: Normal minimum saved samples
-    
+
     Returns:
         (adaptive_interval, adaptive_min_saved, is_short_session)
     """
     is_short_session = elapsed_seconds < 120  # < 2 minutes
-    
+
     if not is_short_session:
         return base_interval, base_min_saved, False
-    
+
     # For short sessions, reduce thresholds based on elapsed time
     # At 30 sec: interval=50, min_saved=20
     # At 60 sec: interval=75, min_saved=30
     # At 120 sec: return to normal
-    
+
     progress_ratio = elapsed_seconds / 120.0  # 0 to 1
-    
+
     # Interval: from 50 to base_interval
     adaptive_interval = int(50 + (base_interval - 50) * progress_ratio)
-    
+
     # Min saved: from 20 to base_min_saved
     adaptive_min_saved = int(20 + (base_min_saved - 20) * progress_ratio)
-    
+
     return adaptive_interval, adaptive_min_saved, True
 
 
@@ -234,13 +210,6 @@ def _get_adaptive_hand_detection_interval(motion_magnitude: float) -> int:
 
     expanded = int(round(base_interval * float(cfg.preprocessing.low_motion_interval_multiplier)))
     return max(base_interval, min(expanded, int(cfg.preprocessing.max_adaptive_hand_interval)))
-
-
-
-
-
-
-
 
 
 def _extract_frame_landmarks(
@@ -261,7 +230,7 @@ def _extract_frame_landmarks(
 
     Optimized for real-time: face/hand detection can run every N frames
     with cached reuse between intervals.
-    
+
     Args:
         hand_detect_interval: Run full hand detection every N frames (None = use config default)
         face_detect_interval: Run face detection every N frames (None = use config default)
@@ -272,7 +241,7 @@ def _extract_frame_landmarks(
     # Use config default if not provided
     if face_detect_interval is None:
         face_detect_interval = cfg.preprocessing.face_detection_interval
-    
+
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
 
@@ -291,13 +260,10 @@ def _extract_frame_landmarks(
     # Hand detection every N frames; reuse cached result between detects.
     # To avoid visibly "stuck" landmarks during subtle hand motion, we cap
     # cache age more aggressively while hands are currently tracked.
-    cached_result = hand_cache.get('result')
-    cached_frame_idx = int(hand_cache.get('frame_idx', -10**9))
+    cached_result = hand_cache.get("result")
+    cached_frame_idx = int(hand_cache.get("frame_idx", -(10**9)))
     cache_age_frames = frame_idx - cached_frame_idx
-    has_cached_hands = bool(
-        cached_result is not None
-        and getattr(cached_result, "hand_landmarks", None)
-    )
+    has_cached_hands = bool(cached_result is not None and getattr(cached_result, "hand_landmarks", None))
 
     # When hands are visible, refresh often for responsiveness.
     # When no hands are tracked, keep the normal interval for efficiency.
@@ -325,10 +291,10 @@ def _extract_frame_landmarks(
             result = landmarker.detect_for_video(mp_image, hand_ts_ms)
         else:
             result = landmarker.detect(mp_image)
-        hand_cache['result'] = result
-        hand_cache['frame_idx'] = frame_idx
+        hand_cache["result"] = result
+        hand_cache["frame_idx"] = frame_idx
     else:
-        result = hand_cache.get('result')
+        result = hand_cache.get("result")
 
     # Face detection every N frames to speed up real-time inference
     face_landmarks = None
@@ -344,11 +310,11 @@ def _extract_frame_landmarks(
             face_result = holistic.detect(mp_image)
         if face_result.face_landmarks:
             face_landmarks = face_result.face_landmarks[0]
-            face_cache['landmarks'] = face_landmarks
-            face_cache['frame_idx'] = frame_idx
+            face_cache["landmarks"] = face_landmarks
+            face_cache["frame_idx"] = frame_idx
     else:
         # Reuse cached face landmarks from recent frames
-        face_landmarks = face_cache.get('landmarks')
+        face_landmarks = face_cache.get("landmarks")
 
     landmarks_vec = extract_landmarks_with_face_relative(
         frame=frame,
@@ -363,10 +329,12 @@ def _extract_frame_landmarks(
     ):
         label = handedness_list[0].display_name  # "Right" or "Left"
 
-        hand_infos.append({
-            "label": label,
-            "landmarks": hand,
-        })
+        hand_infos.append(
+            {
+                "label": label,
+                "landmarks": hand,
+            }
+        )
 
     face_center = None
     if face_landmarks is not None:
@@ -381,13 +349,13 @@ def _extract_frame_landmarks(
 
 def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
     """
-        Main webcam loop for continuous word recognition.
+    Main webcam loop for continuous word recognition.
 
-        Pipeline per frame:
-            1) Extract landmarks.
-            2) Append to rolling window (size = NUM_FRAMES).
-            3) Once full, normalize exactly like training + optional velocity.
-            4) Predict and smooth with majority vote over recent predictions.
+    Pipeline per frame:
+        1) Extract landmarks.
+        2) Append to rolling window (size = NUM_FRAMES).
+        3) Once full, normalize exactly like training + optional velocity.
+        4) Predict and smooth with majority vote over recent predictions.
     """
 
     # ── Lazy model loading ──
@@ -414,12 +382,14 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                     else:
                         print("Loading ensemble...")
                         from src.inference.ensemble import load_merged_ensemble_10_2
+
                         word_models, word_models_fallback, word_classes, _ = load_merged_ensemble_10_2()
                         word_use_onnx = False
                 except Exception:
                     # Fallback to PyTorch ensemble loader
                     print("ONNX ensemble load failed, falling back to PyTorch ensemble")
                     from src.inference.ensemble import load_merged_ensemble_10_2
+
                     word_models, word_models_fallback, word_classes, _ = load_merged_ensemble_10_2()
                     word_use_onnx = False
             if pipeline_log is not None:
@@ -477,7 +447,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
     prob_lines = []
     no_hand_frames = 0
     invalid_pair_frames = 0
-    
+
     # ── Motion Tracking (for gating & dynamic thresholds) ──
     wrist_history = deque(maxlen=3)  # Recent wrist positions for motion calculation
     motion_magnitude = 0.0  # Exponential moving average of hand motion
@@ -489,14 +459,14 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
     transition_state = "STABLE"
     transition_stable_frames = 0
     transition_movement = 0.0
-    
+
     # ── Sentence Builder (continuous translation) ──
     sentence_builder = SentenceBuilder(
         confidence_threshold=COMMIT_THRESHOLD,
         stability_frames=6,  # Reduced from 12 for faster response (~0.2s at 30fps)
         ambiguity_margin_threshold=AMBIGUITY_MARGIN_THRESHOLD,
         ambiguity_delay_frames=AMBIGUITY_DELAY_FRAMES,
-        auto_sentence_timeout=75  # ~2.5 seconds at 30fps
+        auto_sentence_timeout=75,  # ~2.5 seconds at 30fps
     )
     last_displayed_word = None
 
@@ -530,10 +500,10 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
     # ── Hand Selector (single-person hand filtering via MediaPipe face landmarks) ──
     hand_selector = HandSelector(
         distance_threshold=400,  # Increased distance threshold
-        roi_width_ratio=0.8,     # 80% of frame width to allow wide gestures
-        roi_height_ratio=1.0,    # 100% of frame height to ensure hands near chest are included
+        roi_width_ratio=0.8,  # 80% of frame width to allow wide gestures
+        roi_height_ratio=1.0,  # 100% of frame height to ensure hands near chest are included
         use_roi_filtering=True,  # Use ROI-based filtering
-        enable_debugging=False   # Set to True for debug logging
+        enable_debugging=False,  # Set to True for debug logging
     )
 
     # ── PART A: Pseudo-Label Collection ──
@@ -543,7 +513,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
     _pseudo_lock = threading.Lock()
     _adapter_lock = threading.Lock()
     _adapter_training_in_progress = False
-    
+
     if PSEUDO_BUFFER_ENABLED:
         pseudo_buffer = PseudoLabelBuffer(
             save_dir=PSEUDO_SAVE_DIR,
@@ -601,20 +571,20 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                 _adapter_lock.release()
             except Exception:
                 pass
-    
+
     # ── PART B: Adapter Model ──
     adapter_model = None
     adapter_trainer = None
     adapter_manager = None
     prediction_count_since_training = 0
     session_start_time = time.time()  # Track session duration for auto-tuning
-    
+
     if ADAPTER_ENABLED:
         try:
             # Get number of classes from models
             main_models, fallback_models, word_classes = ensure_word_models()
             num_classes = len(word_classes)
-            
+
             # Create adapter
             adapter_model = AdapterModel(num_classes, hidden_dim=ADAPTER_HIDDEN_DIM).to(DEVICE)
             adapter_trainer = AdapterTrainer(
@@ -630,22 +600,21 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                 enable_adaptation=ADAPTER_ENABLED,
                 adapter_weights_dir=ADAPTER_WEIGHTS_DIR,
             )
-            
+
             # Load existing adapter weights if available
             latest_adapter = None
             if os.path.exists(ADAPTER_WEIGHTS_DIR):
-                files = sorted([
-                    f for f in os.listdir(ADAPTER_WEIGHTS_DIR)
-                    if f.endswith('.pt')
-                ])
+                files = sorted([f for f in os.listdir(ADAPTER_WEIGHTS_DIR) if f.endswith(".pt")])
                 if files:
                     latest_adapter = os.path.join(ADAPTER_WEIGHTS_DIR, files[-1])
                     try:
                         adapter_trainer.load_model(latest_adapter)
                     except Exception as e:
-                        print(f"[WARN] Failed to load adapter weights from {latest_adapter} (likely size mismatch). Starting with fresh adapter. Error: {e}")
+                        print(
+                            f"[WARN] Failed to load adapter weights from {latest_adapter} (likely size mismatch). Starting with fresh adapter. Error: {e}"
+                        )
                         latest_adapter = None
-            
+
             print(f"[Adapter] Initialized: {num_classes} classes, {DEVICE}")
             if latest_adapter:
                 print(f"[Adapter] Loaded weights from {latest_adapter}")
@@ -657,7 +626,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                     device=str(DEVICE),
                     loaded_weights=latest_adapter,
                 )
-        
+
         except Exception as e:
             print(f"[WARN] Could not initialize adapter: {e}")
             adapter_model = None
@@ -683,7 +652,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
             return False
 
         disk_sample_count = pseudo_buffer.get_saved_sample_count()
-        
+
         # Compute adaptive min_saved based on trigger and session duration
         min_saved_threshold = ADAPTER_MIN_SAVED_SAMPLES
         if trigger_label in ("cleanup", "periodic check"):
@@ -694,7 +663,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                 ADAPTER_MIN_SAVED_SAMPLES,
             )
             min_saved_threshold = adaptive_min_saved
-        
+
         if disk_sample_count < min_saved_threshold:
             _log_adapter_skip(
                 pipeline_log,
@@ -725,9 +694,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                 continue
 
             try:
-                res = merged_ensemble_predict(
-                    main_models, fallback_models, seq_stored, use_tta=LIVE_USE_TTA
-                )
+                res = merged_ensemble_predict(main_models, fallback_models, seq_stored, use_tta=LIVE_USE_TTA)
                 probs_for_seq = np.array(res["probs"], dtype=np.float32)
                 ensemble_probs_list.append(probs_for_seq)
                 class_indices_list.append(class_idx)
@@ -781,17 +748,12 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
             )
             return False
 
-        train_probs = [
-            probs for i, probs in enumerate(ensemble_probs_list)
-            if train_mask[i]
-        ]
-        train_targets = [
-            class_idx for i, class_idx in enumerate(class_indices_list)
-            if train_mask[i]
-        ]
+        train_probs = [probs for i, probs in enumerate(ensemble_probs_list) if train_mask[i]]
+        train_targets = [class_idx for i, class_idx in enumerate(class_indices_list) if train_mask[i]]
         validation_probs = (
             np.array([ensemble_probs_list[i] for i in validation_indices], dtype=np.float32)
-            if validation_indices else None
+            if validation_indices
+            else None
         )
 
         if len(train_probs) < ADAPTER_TRAIN_MIN_SAMPLES:
@@ -852,13 +814,15 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
     # ── Initialize session timing and profiler ──
     session_start_time = time.time()
     profiler = get_profiler()
-    
+
     print("\n=== ISL Sign Language Recognition (Continuous, Automatic Translation) ===")
     print(f"  Sliding window: {NUM_FRAMES} frames")
     print(f"  Base confidence threshold: {CONFIDENCE_THRESHOLD:.0%}")
     print(f"  Word stability: {sentence_builder.stability_frames} frames")
-    print(f"  Auto-sentence timeout: {sentence_builder.auto_sentence_timeout} frames (~{sentence_builder.auto_sentence_timeout/30:.1f}s)")
-    print(f"  ✓ Real-time profiling ENABLED (time.perf_counter, report every 100 frames)")
+    print(
+        f"  Auto-sentence timeout: {sentence_builder.auto_sentence_timeout} frames (~{sentence_builder.auto_sentence_timeout/30:.1f}s)"
+    )
+    print("  ✓ Real-time profiling ENABLED (time.perf_counter, report every 100 frames)")
     if cfg.preprocessing.adaptive_hand_interval_enabled:
         print(
             "  ✓ Adaptive hand detect interval ENABLED "
@@ -876,7 +840,9 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
     if MOTION_GATING_ENABLED:
         print(f"  ✓ Motion gating ENABLED (motion threshold: {MOTION_THRESHOLD:.1f}px)")
     if DYNAMIC_THRESHOLD_ENABLED:
-        print(f"  ✓ Dynamic thresholds ENABLED (motion boost: {MOTION_BOOST_FACTOR:.0%}, stability boost: {STABILITY_BOOST_FACTOR:.0%})")
+        print(
+            f"  ✓ Dynamic thresholds ENABLED (motion boost: {MOTION_BOOST_FACTOR:.0%}, stability boost: {STABILITY_BOOST_FACTOR:.0%})"
+        )
     if PSEUDO_BUFFER_ENABLED:
         print(f"  ✓ Pseudo-label Collection ENABLED (threshold: {PSEUDO_THRESHOLD:.0%})")
     if ADAPTER_ENABLED and adapter_model is not None:
@@ -888,10 +854,8 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
             f"{ADAPTER_MIN_CLASSES}+ classes, "
             f"{ADAPTER_MIN_SAMPLES_PER_CLASS}+ per class)"
         )
-        print(
-            "    + Auto-tuning ENABLED: thresholds lower for short sessions (< 2 min)"
-        )
-    print(f"  ➜ Just sign! No keyboard input needed (Q/ESC to quit)")
+        print("    + Auto-tuning ENABLED: thresholds lower for short sessions (< 2 min)")
+    print("  ➜ Just sign! No keyboard input needed (Q/ESC to quit)")
     print("=======================================================================")
 
     if pipeline_log is not None:
@@ -916,7 +880,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
         # MARK FRAME START (for total frame time measurement)
         # ═══════════════════════════════════════════════════════════════════════════
         start_frame()
-        
+
         # ─────────────────────────────────────────────────────────────────────────
         # [SECTION 1] Frame Capture
         # ─────────────────────────────────────────────────────────────────────────
@@ -928,24 +892,24 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                 continue
 
             frame = cv2.flip(frame, 1)
-            
+
             # Crop live frame to exactly match the 4:3 aspect ratio of the 640x480 training data
             # taking the maximum possible area to avoid zooming in and cutting off the chin.
             h_raw, w_raw = frame.shape[:2]
             target_aspect = 640 / 480.0
             current_aspect = w_raw / float(h_raw)
-            
+
             if current_aspect > target_aspect:
                 new_w = int(h_raw * target_aspect)
                 x_offset = (w_raw - new_w) // 2
-                frame = frame[:, x_offset:x_offset+new_w]
+                frame = frame[:, x_offset : x_offset + new_w]
             elif current_aspect < target_aspect:
                 new_h = int(w_raw / target_aspect)
                 y_offset = (h_raw - new_h) // 2
-                frame = frame[y_offset:y_offset+new_h, :]
+                frame = frame[y_offset : y_offset + new_h, :]
 
         frame_timestamp_ms = int(time.perf_counter() * 1000)
-        
+
         h, w = frame.shape[:2]
         hand_detect_interval = _get_adaptive_hand_detection_interval(motion_magnitude)
 
@@ -958,7 +922,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                 people = []  # OPTIMIZATION: Skip HOG detection entirely in live mode
             else:
                 people = detect_person_boxes(frame, hog_detector)
-        
+
         with profile_section("landmark_extraction"):
             landmarks_vec, hand_infos, face_center, face_landmarks = _extract_frame_landmarks(
                 landmarker,
@@ -973,7 +937,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
             )
 
         if detect_hand_drift(hand_infos, wrist_history, frame.shape, HAND_DRIFT_MIN_JUMP_PX, HAND_DRIFT_JUMP_RATIO):
-            hand_cache['result'] = None
+            hand_cache["result"] = None
             with profile_section("hand_redetect"):
                 landmarks_vec, hand_infos, face_center, face_landmarks = _extract_frame_landmarks(
                     landmarker,
@@ -991,17 +955,25 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
         if DEBUG_DRAW_FACE_CENTER and face_center is not None:
             cv2.circle(frame, face_center, 6, (255, 0, 255), -1)
             cv2.putText(
-                frame, "Nose",
+                frame,
+                "Nose",
                 (face_center[0] + 8, face_center[1] - 8),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 0, 255), 1,
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.45,
+                (255, 0, 255),
+                1,
             )
 
         for pid, (x1, y1, x2, y2, conf) in enumerate(people):
             cv2.rectangle(frame, (x1, y1), (x2, y2), BLUE, 2)
             cv2.putText(
-                frame, f"P{pid} {conf:.2f}",
+                frame,
+                f"P{pid} {conf:.2f}",
                 (x1, max(18, y1 - 6)),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, BLUE, 2,
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                BLUE,
+                2,
             )
 
         # ─────────────────────────────────────────────────────────────────────────
@@ -1009,7 +981,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
         # ─────────────────────────────────────────────────────────────────────────
         with profile_section("hand_selection"):
             filtered_hand_infos = []
-            
+
             # OPTIMIZATION: Skip hand selector for single-hand case
             # Single-hand signs don't benefit from multi-hand filtering
             if hand_infos and len(hand_infos) <= 1:
@@ -1020,14 +992,12 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                 # Convert MediaPipe landmarks to numpy arrays for hand_selector
                 face_lms_np = landmarks_to_numpy(face_landmarks)  # (468, 3)
                 hand_lms_list = [landmarks_to_numpy(info["landmarks"]) for info in hand_infos]  # List of (21, 3)
-                
+
                 # Call hand_selector with correct format
-                hand_selector_result = hand_selector.process_hands(
-                    face_lms_np, hand_lms_list, (h, w)
-                )
-                
+                hand_selector_result = hand_selector.process_hands(face_lms_np, hand_lms_list, (h, w))
+
                 # Reconstruct filtered_hand_infos from selected hand indices
-                selected_indices = hand_selector_result.get('selected_hand_indices', [])
+                selected_indices = hand_selector_result.get("selected_hand_indices", [])
                 for idx in selected_indices:
                     if idx < len(hand_infos):
                         filtered_hand_infos.append(hand_infos[idx])
@@ -1053,27 +1023,31 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
             x1, y1, x2, y2 = hand_box
             cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
             cv2.putText(
-                frame, f"{label}",
+                frame,
+                f"{label}",
                 (x1, max(16, y1 - 6)),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2,
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                color,
+                2,
             )
 
             if label == "Left":
                 left_owner_ids.append(0)  # Simplified: assume all filtered hands from signer (person 0)
             elif label == "Right":
                 right_owner_ids.append(0)
-        
+
         # ── Motion Tracking ──
         # Use first wrist point if available, or track motion for all hands
         if wrist_points:
             # Average wrist position if both hands present
             avg_wrist = (
-                (sum(p[0] for p in wrist_points) / len(wrist_points),
-                 sum(p[1] for p in wrist_points) / len(wrist_points))
+                sum(p[0] for p in wrist_points) / len(wrist_points),
+                sum(p[1] for p in wrist_points) / len(wrist_points),
             )
             motion_magnitude = calculate_hand_motion(avg_wrist, wrist_history, motion_magnitude, MOTION_SMOOTHING)
             wrist_history.append(avg_wrist)
-            
+
             # Track motion momentum
             if motion_magnitude > MOTION_THRESHOLD:
                 frames_in_motion = 5  # Reset momentum counter
@@ -1114,9 +1088,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
             same_person_pair = False
 
         hands_visible = len(filtered_hand_infos) > 0
-        valid_for_prediction = hands_visible and (
-            (not two_hand_mode) or same_person_pair
-        )
+        valid_for_prediction = hands_visible and ((not two_hand_mode) or same_person_pair)
 
         # ── Continuous sliding-window inference ──
         if valid_for_prediction:
@@ -1172,7 +1144,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
         # ─────────────────────────────────────────────────────────────────────────
         if valid_for_prediction and len(sequence_buffer) >= NUM_FRAMES:
             record_inference()  # Record that an inference occurred
-            
+
             with profile_section("preprocessing"):
                 # Sample NUM_FRAMES evenly from the current buffer
                 full_buffer = np.array(sequence_buffer, dtype=np.float32)
@@ -1181,7 +1153,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
 
                 with profile_section("normalization"):
                     seq = _normalize_landmarks(seq)
-                
+
                 with profile_section("velocity_features"):
                     if USE_VELOCITY:
                         seq = _add_velocity(seq)
@@ -1197,6 +1169,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                     # PHASE 3: Use ONNX ensemble if available, else existing PyTorch merged ensemble
                     if word_use_onnx:
                         from src.inference.ensemble import check_ood
+
                         idx, conf, probs = ensemble_predict_with_onnx(main_models, seq, use_tta=LIVE_USE_TTA)
                         result = {
                             "main": (int(idx), float(conf), probs),
@@ -1215,23 +1188,27 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                         else:
                             predicted = classes[idx] if idx < len(classes) else "?"
                     else:
-                        from src.inference.ensemble import merged_ensemble_predict, check_ood
+                        from src.inference.ensemble import check_ood, merged_ensemble_predict
+
                         # PHASE 3: Use config-driven TTA setting (disabled by default for live inference)
                         result = merged_ensemble_predict(
-                            main_models, fallback_models, seq, use_tta=LIVE_USE_TTA,
+                            main_models,
+                            fallback_models,
+                            seq,
+                            use_tta=LIVE_USE_TTA,
                         )
-                        idx = result['pred_idx']
-                        conf = result['confidence']
-                        probs = result['probs']
-                        
+                        idx = result["pred_idx"]
+                        conf = result["confidence"]
+                        probs = result["probs"]
+
                         is_ood, ood_reason = check_ood(probs)
                         if is_ood:
                             predicted = "__reject__"
-                            result['confidence'] = 0.0
+                            result["confidence"] = 0.0
                             # print(f"[OOD Rejected] {ood_reason}")
                         else:
                             predicted = classes[idx] if idx < len(classes) else "?"
-                    
+
                 except Exception as e:
                     print(f"[ERROR] Inference failed: {e}")
                     idx = -1
@@ -1244,33 +1221,31 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                         "confidence": float(conf),
                         "probs": np.array(probs, dtype=np.float32) if len(probs) else np.array([], dtype=np.float32),
                     }
-            
+
             # ─────────────────────────────────────────────────────────────────────────
             # [SECTION 5] Post-Processing (Temporal Smoothing + Momentum)
             # ─────────────────────────────────────────────────────────────────────────
-            
+
             # Convert probabilities to numpy array if not already
             probs_array = np.array(probs) if not isinstance(probs, np.ndarray) else probs
             confidence_gap = None
             if probs_array is not None and len(probs_array) >= 2:
                 top_two = np.sort(np.asarray(probs_array, dtype=np.float32))[-2:]
                 confidence_gap = float(top_two[1] - top_two[0])
-            
+
             with profile_section("temporal_smoothing"):
                 if temporal_postprocessor_enabled and len(probs_array) > 0:
                     # Use smooth_raw_prediction for confidence smoothing ONLY (no class lock)
                     # This allows the existing prediction_history smoothing to work properly
                     idx, conf = temporal_postprocessor.smooth_raw_prediction(probs_array)
                     predicted = classes[idx] if idx < len(classes) else "?"
-            
+
             # ── PART B: Adapter Model Application ──
-            original_probs = probs_array.copy()
+            probs_array.copy()
             if adapter_model is not None:
                 try:
                     with torch.no_grad():
-                        probs_tensor = torch.from_numpy(
-                            probs_array.astype(np.float32)
-                        ).unsqueeze(0).to(DEVICE)
+                        probs_tensor = torch.from_numpy(probs_array.astype(np.float32)).unsqueeze(0).to(DEVICE)
                         adapted_logits_tensor = adapter_model(probs_tensor)
                         adapted_probs_tensor = torch.nn.functional.softmax(adapted_logits_tensor, dim=1)
                         adapted_probs = adapted_probs_tensor.squeeze(0).cpu().numpy()
@@ -1281,21 +1256,21 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                         predicted = classes[idx] if idx < len(classes) else "?"
                 except Exception as e:
                     print(f"[Adapter] Error: {e}")
-            
+
             # ── Soft Heuristic Adjustment Layer ──
             if valid_for_prediction and len(sequence_buffer) >= NUM_FRAMES:
                 with profile_section("heuristic_adjustment"):
                     full_buffer = np.array(sequence_buffer, dtype=np.float32)
-                    
+
                     # Compute live hand count
                     left_present = np.any(full_buffer[:, :63] != 0.0, axis=1)
                     right_present = np.any(full_buffer[:, 63:126] != 0.0, axis=1)
                     left_ratio = float(np.mean(left_present))
                     right_ratio = float(np.mean(right_present))
-                    
+
                     live_features = {}
                     live_confidence = {}
-                    
+
                     if left_ratio > 0.6 and right_ratio > 0.6:
                         live_features["hand_count"] = "two_hands"
                         live_confidence["hand_count"] = min(left_ratio, right_ratio)
@@ -1305,7 +1280,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                     else:
                         live_features["hand_count"] = "unknown"
                         live_confidence["hand_count"] = 0.0
-                    
+
                     # Compute live movement
                     if motion_magnitude < MOTION_THRESHOLD * 0.8:
                         live_features["movement"] = "small_motion"
@@ -1316,37 +1291,41 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                     else:
                         live_features["movement"] = "medium_motion"
                         live_confidence["movement"] = 0.8
-                        
+
                     # Apply adjustments
                     adjusted_probs = probs_array.copy()
                     for i, cls in enumerate(classes):
                         score = 1.0
                         meta = heuristic_metadata.get(cls, {})
-                        
+
                         for feature, penalty in HEURISTIC_WEIGHTS.items():
                             expected = meta.get(feature, "unknown")
                             observed = live_features.get(feature, "unknown")
-                            
+
                             if expected != "unknown" and observed != "unknown":
                                 if expected != observed:
                                     if live_confidence.get(feature, 0.0) > 0.7:
                                         score *= penalty
-                        
+
                         adjusted_probs[i] *= score
-                    
+
                     if adjusted_probs.sum() > 1e-6:
                         adjusted_probs /= adjusted_probs.sum()
                     else:
                         adjusted_probs = probs_array.copy()
-                    
+
                     # Debug Output
                     top_idx_raw = int(np.argmax(probs_array))
                     if probs_array[top_idx_raw] > 0.05:
-                        print(f"[Heuristics] Hands={live_features.get('hand_count')}, "
-                              f"Movement={live_features.get('movement')}")
-                        print(f"  Raw: {classes[top_idx_raw]}={probs_array[top_idx_raw]:.3f} | "
-                              f"Adjusted: {classes[top_idx_raw]}={adjusted_probs[top_idx_raw]:.3f}")
-                        
+                        print(
+                            f"[Heuristics] Hands={live_features.get('hand_count')}, "
+                            f"Movement={live_features.get('movement')}"
+                        )
+                        print(
+                            f"  Raw: {classes[top_idx_raw]}={probs_array[top_idx_raw]:.3f} | "
+                            f"Adjusted: {classes[top_idx_raw]}={adjusted_probs[top_idx_raw]:.3f}"
+                        )
+
                         top_idx_adj = int(np.argmax(adjusted_probs))
                         if top_idx_raw != top_idx_adj:
                             heuristic_flip_count += 1
@@ -1354,7 +1333,9 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
 
                     heuristic_frame_count += 1
                     if heuristic_frame_count % 30 == 0:
-                        print(f"[Heuristics] Flip rate: {heuristic_flip_count/heuristic_frame_count:.2%} ({heuristic_flip_count}/{heuristic_frame_count})")
+                        print(
+                            f"[Heuristics] Flip rate: {heuristic_flip_count/heuristic_frame_count:.2%} ({heuristic_flip_count}/{heuristic_frame_count})"
+                        )
 
                     probs_array = adjusted_probs
                     probs = probs_array
@@ -1363,20 +1344,34 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                     predicted = classes[idx] if idx < len(classes) else "?"
 
             # ── Dynamic Threshold Calculation ──
-            is_transition = (last_output_prediction is not None and 
-                            predicted != last_output_prediction)
-            effective_threshold = calculate_dynamic_threshold(motion_magnitude, prediction_stability_counter, is_transition, CONFIDENCE_THRESHOLD, DYNAMIC_THRESHOLD_ENABLED, TRANSITION_HYSTERESIS, MOTION_THRESHOLD, MOTION_BOOST_FACTOR, STABILITY_BOOST_FACTOR, DYNAMIC_THRESHOLD_MIN)
-            
+            is_transition = last_output_prediction is not None and predicted != last_output_prediction
+            effective_threshold = calculate_dynamic_threshold(
+                motion_magnitude,
+                prediction_stability_counter,
+                is_transition,
+                CONFIDENCE_THRESHOLD,
+                DYNAMIC_THRESHOLD_ENABLED,
+                TRANSITION_HYSTERESIS,
+                MOTION_THRESHOLD,
+                MOTION_BOOST_FACTOR,
+                STABILITY_BOOST_FACTOR,
+                DYNAMIC_THRESHOLD_MIN,
+            )
+
             # Debug: Log confidence details for low-confidence predictions
             if conf < 0.15:
                 top_prob = float(np.max(probs)) if len(probs) > 0 else 0.0
-                print(f"[DEBUG] Low confidence: word={predicted}, conf={conf:.4f} ({conf:.1%}), "
-                      f"ensemble_conf={result['confidence']:.4f}, "
-                      f"top_prob={top_prob:.4f}, threshold={effective_threshold:.4f}")
-            
+                print(
+                    f"[DEBUG] Low confidence: word={predicted}, conf={conf:.4f} ({conf:.1%}), "
+                    f"ensemble_conf={result['confidence']:.4f}, "
+                    f"top_prob={top_prob:.4f}, threshold={effective_threshold:.4f}"
+                )
+
             # ── Motion Gating ──
-            motion_gated = is_motion_gating_active(motion_magnitude, frames_in_motion, MOTION_GATING_ENABLED, MOTION_THRESHOLD)
-            
+            motion_gated = is_motion_gating_active(
+                motion_magnitude, frames_in_motion, MOTION_GATING_ENABLED, MOTION_THRESHOLD
+            )
+
             # ── Transition Hysteresis ──
             meets_threshold = conf >= effective_threshold
             if last_output_prediction is not None and is_transition:
@@ -1386,9 +1381,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
             if transition_state != "STABLE":
                 prediction_momentum.clear()
                 prediction_text = "MOVING"
-                confidence_text = (
-                    f"Suppressed: {transition_movement:.4f} | State: {transition_state}"
-                )
+                confidence_text = f"Suppressed: {transition_movement:.4f} | State: {transition_state}"
                 if pipeline_log is not None:
                     pipeline_log.event(
                         "prediction_suppressed",
@@ -1404,7 +1397,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                 with profile_section("prediction_momentum"):
                     prediction_momentum.push(idx, conf)
                     commit = prediction_momentum.get_commit()
-                
+
                 if commit is None:
                     # Tentative prediction; don't accept yet
                     prediction_text = f"... {predicted}?"
@@ -1434,9 +1427,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
 
                     prediction_history.append(committed_predicted.upper())
                     prediction_text = Counter(prediction_history).most_common(1)[0][0]
-                    confidence_text = (
-                        f"Conf: {avg_conf:.1%} | Motion: {motion_magnitude:.1f} | Stable: {prediction_stability_counter}"
-                    )
+                    confidence_text = f"Conf: {avg_conf:.1%} | Motion: {motion_magnitude:.1f} | Stable: {prediction_stability_counter}"
                     # Log committed prediction
                     if pipeline_log is not None:
                         pipeline_log.event(
@@ -1453,14 +1444,14 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                         "prediction_accepted",
                         predicted=predicted,
                         confidence=round(float(conf), 4),
-                            effective_threshold=round(float(effective_threshold), 4),
-                            motion=round(float(motion_magnitude), 2),
-                            stable_frames=prediction_stability_counter,
-                            transition=bool(is_transition),
-                            transition_state=transition_state,
-                            transition_movement=round(float(transition_movement), 4),
-                        )
-                    
+                        effective_threshold=round(float(effective_threshold), 4),
+                        motion=round(float(motion_magnitude), 2),
+                        stable_frames=prediction_stability_counter,
+                        transition=bool(is_transition),
+                        transition_state=transition_state,
+                        transition_movement=round(float(transition_movement), 4),
+                    )
+
                     # ── PART A: Pseudo-Label Collection ──
                     # Collect high-confidence prediction as pseudo-labeled sample
                     if pseudo_buffer is not None and conf >= PSEUDO_THRESHOLD:
@@ -1480,7 +1471,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                                     confidence=round(float(conf), 4),
                                     buffer_total=pseudo_buffer.get_total_samples(),
                                 )
-                    
+
                     # Periodically save pseudo-buffer
                     prediction_count_since_save += 1
                     if pseudo_buffer is not None and AUTO_SAVE_PSEUDO:
@@ -1497,12 +1488,12 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                             t = threading.Thread(target=_background_save_buffer, args=(buffer_copy, True), daemon=True)
                             t.start()
                             prediction_count_since_save = 0
-                    
+
                     # ── Adapter Training Trigger ──
                     # Periodically check if we should train adapter
                     if adapter_manager is not None:
                         prediction_count_since_training += 1
-                        
+
                         # Compute adaptive thresholds based on session duration
                         elapsed_secs = time.time() - session_start_time
                         adaptive_interval, adaptive_min_saved, is_short_session = _compute_adaptive_thresholds(
@@ -1510,29 +1501,31 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                             ADAPTER_TRAINING_INTERVAL,
                             ADAPTER_MIN_SAVED_SAMPLES,
                         )
-                        
+
                         if is_short_session and adaptive_interval != ADAPTER_TRAINING_INTERVAL:
-                            print(f"[Adapter] Short session detected ({elapsed_secs:.0f}s): lowering interval {ADAPTER_TRAINING_INTERVAL} → {adaptive_interval}")
-                        
+                            print(
+                                f"[Adapter] Short session detected ({elapsed_secs:.0f}s): lowering interval {ADAPTER_TRAINING_INTERVAL} → {adaptive_interval}"
+                            )
+
                         if prediction_count_since_training >= adaptive_interval:
                             # Run adapter training check asynchronously to avoid blocking
-                            t = threading.Thread(target=_background_adapter_training, args=("periodic check",), daemon=True)
+                            t = threading.Thread(
+                                target=_background_adapter_training, args=("periodic check",), daemon=True
+                            )
                             t.start()
                             prediction_count_since_training = 0
-                
+
                 else:
                     # Prediction rejected
                     if motion_gated:
                         reason = "Motion gated"
                     else:
                         reason = f"Low conf (>{effective_threshold:.0%})"
-                    
+
                     prediction_history.clear()
                     prediction_stability_counter = 0
                     prediction_text = "..."
-                    confidence_text = (
-                        f"Rejected: {reason} | Conf: {conf:.1%}"
-                    )
+                    confidence_text = f"Rejected: {reason} | Conf: {conf:.1%}"
 
                     if pipeline_log is not None:
                         pipeline_log.event(
@@ -1553,14 +1546,14 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                         conf,
                         confidence_gap=confidence_gap,
                     )
-                
-                added_word = result.get('added_word')
-                completed_sentence = result.get('completed_sentence')
-                
+
+                added_word = result.get("added_word")
+                completed_sentence = result.get("completed_sentence")
+
                 if added_word and added_word != last_displayed_word:
                     print(f"📝 Added: {added_word}")
                     last_displayed_word = added_word
-                
+
                 if completed_sentence:
                     print(f"✅ Sentence: {completed_sentence}")
                     if pipeline_log is not None:
@@ -1571,12 +1564,10 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                         )
 
                 top5 = sorted(
-                    enumerate(probs), key=lambda x: -x[1],
+                    enumerate(probs),
+                    key=lambda x: -x[1],
                 )[:5]
-                prob_lines = [
-                    f"{classes[i]}: {probs[i]:.1%}"
-                    for i, _ in top5
-                ]
+                prob_lines = [f"{classes[i]}: {probs[i]:.1%}" for i, _ in top5]
 
         # ─────────────────────────────────────────────────────────────────────────
         # [SECTION 8] Rendering (All cv2 drawing operations)
@@ -1589,46 +1580,62 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
             cv2.addWeighted(overlay, 0.6, frame, 0.4, 0, frame)
 
             cv2.putText(
-                frame, prediction_text,
+                frame,
+                prediction_text,
                 (10, h - panel_h + 30),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.9, YELLOW, 2,
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.9,
+                YELLOW,
+                2,
             )
             if confidence_text:
                 cv2.putText(
-                    frame, confidence_text,
+                    frame,
+                    confidence_text,
                     (10, h - panel_h + 50),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, WHITE, 1,
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.5,
+                    WHITE,
+                    1,
                 )
             for idx, line in enumerate(prob_lines[:6]):
                 cv2.putText(
-                    frame, line,
+                    frame,
+                    line,
                     (10, h - panel_h + 67 + idx * 15),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.35, WHITE, 1,
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.35,
+                    WHITE,
+                    1,
                 )
 
             # ── Full translation display (top of screen) ──
             display_info = sentence_builder.get_display_text()
-            current_sentence = display_info['sentence'] if display_info['sentence'] else "(signing...)"
+            current_sentence = display_info["sentence"] if display_info["sentence"] else "(signing...)"
             completed_sentences = sentence_builder.completed_sentences
-            
+
             # Build full translation text: completed sentences + current
             full_translation_parts = completed_sentences + [current_sentence]
             full_translation = " ".join(full_translation_parts).strip()
             if not full_translation or full_translation == "(signing...)":
                 full_translation = "👂 Listening to your signs..."
-            
+
             # Main translation display (top of screen - prominent)
             overlay_top = frame.copy()
             top_panel_h = 80
             cv2.rectangle(overlay_top, (10, 10), (w - 10, 10 + top_panel_h), BLACK, -1)
             cv2.addWeighted(overlay_top, 0.7, frame, 0.3, 0, frame)
-            
+
             cv2.putText(
-                frame, "Real-time Translation:",
+                frame,
+                "Real-time Translation:",
                 (20, 30),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, CYAN, 1,
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                CYAN,
+                1,
             )
-            
+
             # Wrap and display full translation
             max_chars_per_line = 90
             lines = []
@@ -1638,26 +1645,38 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                 remaining = remaining[max_chars_per_line:]
             if remaining:
                 lines.append(remaining)
-            
+
             for idx, line in enumerate(lines[:2]):  # Show up to 2 lines
                 y_offset = 50 + idx * 18
                 cv2.putText(
-                    frame, line,
+                    frame,
+                    line,
                     (20, y_offset),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, YELLOW, 1,
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.45,
+                    YELLOW,
+                    1,
                 )
-            
+
             if len(lines) > 2:
                 cv2.putText(
-                    frame, f"... (+{len(lines)-2} more lines)",
-                    (20, 50 + 2*18),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.35, YELLOW, 1,
+                    frame,
+                    f"... (+{len(lines)-2} more lines)",
+                    (20, 50 + 2 * 18),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.35,
+                    YELLOW,
+                    1,
                 )
 
             cv2.putText(
                 frame,
                 f"Sens: {sentence_builder.frames_since_last_word}/{sentence_builder.auto_sentence_timeout}  Sentences: {len(completed_sentences)}",
-                (10, h - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.35, GREEN, 1,
+                (10, h - 8),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.35,
+                GREEN,
+                1,
             )
 
             if not hands_visible:
@@ -1677,21 +1696,26 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
                 pair_color = RED
 
             cv2.putText(
-                frame, pair_status,
+                frame,
+                pair_status,
                 (w - 250, 24),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, pair_color, 2,
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                pair_color,
+                2,
             )
 
             n_hands = len(hand_infos)
-            status = (
-                f"{n_hands} hand{'s' if n_hands != 1 else ''} OK"
-                if n_hands else "Show hand"
-            )
+            status = f"{n_hands} hand{'s' if n_hands != 1 else ''} OK" if n_hands else "Show hand"
             color = GREEN if valid_for_prediction else RED
             cv2.putText(
-                frame, status,
+                frame,
+                status,
                 (w - 120, h - 8),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1,
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.45,
+                color,
+                1,
             )
 
         # ─────────────────────────────────────────────────────────────────────────
@@ -1701,7 +1725,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
             cv2.imshow("ISL Sign Recognition", frame)
 
             key = cv2.waitKey(1) & 0xFF
-        
+
         # ── Keyboard controls (minimal) ──
         if key == ord("q") or key == 27:  # Q/ESC - Quit
             break
@@ -1710,7 +1734,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
         # MARK FRAME END (complete frame timing)
         # ─────────────────────────────────────────────────────────────────────────
         end_frame()
-        
+
         # Print profiling report every 100 frames
         if frame_idx % 100 == 0:
             profiler = get_profiler()
@@ -1727,21 +1751,21 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
     if holistic is not None:
         holistic.close()
     cv2.destroyAllWindows()
-    
+
     # ═══════════════════════════════════════════════════════════════════════════
     # FINAL PROFILING REPORT (printed on exit)
     # ═══════════════════════════════════════════════════════════════════════════
-    print("\n" + "="*80)
+    print("\n" + "=" * 80)
     print("PROFILING SESSION COMPLETE - FINAL REPORT")
-    print("="*80)
+    print("=" * 80)
     profiler = get_profiler()
     profiler.print_report(title="FINAL SESSION STATISTICS")
-    print("\n" + "─"*80)
+    print("\n" + "─" * 80)
     print("Detailed Section Breakdown:")
-    print("─"*80)
+    print("─" * 80)
     profiler.print_section_details()
-    print("\n" + "="*80)
-    
+    print("\n" + "=" * 80)
+
     # ── Cleanup: Save pseudo-buffer and shutdown adapter ──
     if pseudo_buffer is not None and pseudo_buffer.get_total_samples() > 0:
         print(f"\n[Cleanup] Saving pseudo-buffer with {pseudo_buffer.get_total_samples()} samples...")
@@ -1757,7 +1781,7 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
         if _attempt_adapter_training("cleanup"):
             if pipeline_log is not None:
                 pipeline_log.event("adapter_training_requested_on_cleanup")
-    
+
     if adapter_manager is not None:
         print("[Cleanup] Shutting down adapter manager...")
         adapter_manager.shutdown()
@@ -1769,12 +1793,12 @@ def run_webcam(pipeline_log=None, model_artifact_path: str | None = None):
         print(f"[Cleanup] Flushed pending word: {flushed_word}")
         if pipeline_log is not None:
             pipeline_log.event("pending_word_flushed", word=flushed_word)
-    
+
     # Show final translation summary
     all_parts = sentence_builder.completed_sentences.copy()
     if sentence_builder.current_sentence.strip():
         all_parts.append(sentence_builder.current_sentence.strip())
-    
+
     if all_parts:
         full_text = " ".join(all_parts)
         print(f"\n{'='*70}")

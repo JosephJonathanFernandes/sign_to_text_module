@@ -38,14 +38,14 @@ import numpy as np
 # ---------------------------------------------------------------------------
 # Paths (resolved to absolute for I/O, stored as relative for attrs/CSV)
 # ---------------------------------------------------------------------------
-PROJECT_ROOT  = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
-ASSETS_DIR    = os.path.join(PROJECT_ROOT, "assets")
+PROJECT_ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
+ASSETS_DIR = os.path.join(PROJECT_ROOT, "assets")
 
-SRC_H5        = os.path.join(ASSETS_DIR, "dataset.h5")
-SRC_ADAPTER   = os.path.join(ASSETS_DIR, "pseudo_data")
-SRC_PHASE2    = os.path.join(ASSETS_DIR, "processed_del")
-SRC_NEG_PHASE2= os.path.join(ASSETS_DIR, "processed_negatives_del")
-SRC_NEG       = os.path.join(ASSETS_DIR, "processed_negatives")
+SRC_H5 = os.path.join(ASSETS_DIR, "dataset.h5")
+SRC_ADAPTER = os.path.join(ASSETS_DIR, "pseudo_data")
+SRC_PHASE2 = os.path.join(ASSETS_DIR, "processed_del")
+SRC_NEG_PHASE2 = os.path.join(ASSETS_DIR, "processed_negatives_del")
+SRC_NEG = os.path.join(ASSETS_DIR, "processed_negatives")
 
 
 def _rel(abs_path):
@@ -59,16 +59,16 @@ def _rel(abs_path):
 
 
 # Relative source paths stored in the file
-REL_SRC_H5        = _rel(SRC_H5)
-REL_SRC_ADAPTER   = _rel(SRC_ADAPTER)
-REL_SRC_PHASE2    = _rel(SRC_PHASE2)
-REL_SRC_NEG_PHASE2= _rel(SRC_NEG_PHASE2)
-REL_SRC_NEG       = _rel(SRC_NEG)
+REL_SRC_H5 = _rel(SRC_H5)
+REL_SRC_ADAPTER = _rel(SRC_ADAPTER)
+REL_SRC_PHASE2 = _rel(SRC_PHASE2)
+REL_SRC_NEG_PHASE2 = _rel(SRC_NEG_PHASE2)
+REL_SRC_NEG = _rel(SRC_NEG)
 
 EXPECTED_SHAPE = (20, 506)
-GZIP_LEVEL     = 4
-CHUNK          = (1, 20, 506)
-BATCH_SIZE     = 500
+GZIP_LEVEL = 4
+CHUNK = (1, 20, 506)
+BATCH_SIZE = 500
 
 NOTES = (
     "Consolidation of all training data sources of the Vaksetu ISL recognition project.\n"
@@ -111,6 +111,7 @@ LABEL_ENCODING_NOTE = (
 # Domain helpers (mirrors compile_hdf5.py L72-85)
 # ---------------------------------------------------------------------------
 
+
 def _domain_from_filename(fname):
     """Infer domain string from filename prefix."""
     base = os.path.basename(fname)
@@ -131,6 +132,7 @@ def _is_augmented(fname):
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def sha256_of_array(arr):
     return hashlib.sha256(arr.astype(np.float32).tobytes()).hexdigest()
@@ -166,6 +168,7 @@ def collect_npy_files(root):
 # Group writers
 # ---------------------------------------------------------------------------
 
+
 def write_group_from_npy(h5_group, files, manifest_rows, group_name, abs_source_dir):
     """Write a group from .npy files.  Aborts on any bad file (fail-loud)."""
     n = len(files)
@@ -200,10 +203,14 @@ def write_group_from_npy(h5_group, files, manifest_rows, group_name, abs_source_
 
     rel_src = _rel(abs_source_dir)
     data_ds = h5_group.create_dataset(
-        "data", shape=(n, *EXPECTED_SHAPE), dtype=np.float32,
-        chunks=CHUNK, compression="gzip", compression_opts=GZIP_LEVEL)
-    fn_ds = h5_group.create_dataset(
-        "filenames", shape=(n,), dtype=h5py.string_dtype(), chunks=(1,))
+        "data",
+        shape=(n, *EXPECTED_SHAPE),
+        dtype=np.float32,
+        chunks=CHUNK,
+        compression="gzip",
+        compression_opts=GZIP_LEVEL,
+    )
+    fn_ds = h5_group.create_dataset("filenames", shape=(n,), dtype=h5py.string_dtype(), chunks=(1,))
 
     class_counts = {}
     domain_counts = {}
@@ -217,15 +224,17 @@ def write_group_from_npy(h5_group, files, manifest_rows, group_name, abs_source_
         domain = _domain_from_filename(fpath)
         domain_counts[domain] = domain_counts.get(domain, 0) + 1
         augmented = _is_augmented(fpath)
-        manifest_rows.append({
-            "filename":     rel_fname,
-            "group":        group_name,
-            "class":        cls,
-            "source_dir":   rel_src,
-            "domain":       domain,
-            "is_augmented": int(augmented),
-            "sha256":       sha256_of_array(arr),
-        })
+        manifest_rows.append(
+            {
+                "filename": rel_fname,
+                "group": group_name,
+                "class": cls,
+                "source_dir": rel_src,
+                "domain": domain,
+                "is_augmented": int(augmented),
+                "sha256": sha256_of_array(arr),
+            }
+        )
         if (i + 1) % 1000 == 0:
             print(f"  {group_name}: {i+1}/{n}...")
 
@@ -236,62 +245,68 @@ def write_group_from_npy(h5_group, files, manifest_rows, group_name, abs_source_
 def write_group_from_h5(dst_group, src_h5_path, manifest_rows):
     """Write main_positive group from dataset.h5 (read-only)."""
     with h5py.File(src_h5_path, "r") as src:
-        n             = int(src.attrs["sample_count"])
-        labels_raw    = src["labels"][:]
-        weights_raw   = src["weights"][:]
-        domains_raw   = src["domains"][:]
-        class_names_json  = src["class_names"][()]
+        n = int(src.attrs["sample_count"])
+        labels_raw = src["labels"][:]
+        weights_raw = src["weights"][:]
+        domains_raw = src["domains"][:]
+        class_names_json = src["class_names"][()]
         domain_names_json = src["domain_names"][()]
-        class_mapping     = json.loads(class_names_json)
-        domain_mapping    = json.loads(domain_names_json)   # domain_str -> int
-        idx_to_class      = {v: k for k, v in class_mapping.items()}
-        idx_to_domain     = {v: k for k, v in domain_mapping.items()}
-        features_ds       = src["features"]
+        class_mapping = json.loads(class_names_json)
+        domain_mapping = json.loads(domain_names_json)  # domain_str -> int
+        idx_to_class = {v: k for k, v in class_mapping.items()}
+        idx_to_domain = {v: k for k, v in domain_mapping.items()}
+        features_ds = src["features"]
 
         data_ds = dst_group.create_dataset(
-            "data", shape=(n, *EXPECTED_SHAPE), dtype=np.float32,
-            chunks=CHUNK, compression="gzip", compression_opts=GZIP_LEVEL)
-        fn_ds = dst_group.create_dataset(
-            "filenames", shape=(n,), dtype=h5py.string_dtype(), chunks=(1,))
+            "data",
+            shape=(n, *EXPECTED_SHAPE),
+            dtype=np.float32,
+            chunks=CHUNK,
+            compression="gzip",
+            compression_opts=GZIP_LEVEL,
+        )
+        fn_ds = dst_group.create_dataset("filenames", shape=(n,), dtype=h5py.string_dtype(), chunks=(1,))
         # Preserve per-sample metadata
-        dst_group.create_dataset("labels",  data=labels_raw,  dtype=np.int32)
+        dst_group.create_dataset("labels", data=labels_raw, dtype=np.int32)
         dst_group.create_dataset("weights", data=weights_raw, dtype=np.float32)
         dst_group.create_dataset("domains", data=domains_raw, dtype=np.int32)
         # Copy class/domain mappings
         dst_group.create_dataset(
-            "class_names",  data=class_names_json  if isinstance(class_names_json,  str)
-                                 else class_names_json.decode())
+            "class_names", data=class_names_json if isinstance(class_names_json, str) else class_names_json.decode()
+        )
         dst_group.create_dataset(
-            "domain_names", data=domain_names_json if isinstance(domain_names_json, str)
-                                 else domain_names_json.decode())
+            "domain_names", data=domain_names_json if isinstance(domain_names_json, str) else domain_names_json.decode()
+        )
 
-        class_counts  = {}
+        class_counts = {}
         domain_counts = {}
         rel_src = _rel(src_h5_path)
 
         start = 0
         while start < n:
-            end   = min(start + BATCH_SIZE, n)
+            end = min(start + BATCH_SIZE, n)
             batch = features_ds[start:end]
             for j in range(end - start):
-                i   = start + j
+                i = start + j
                 arr = batch[j].astype(np.float32)
                 cls = idx_to_class.get(int(labels_raw[i]), "__unknown__")
                 domain_str = idx_to_domain.get(int(domains_raw[i]), "unknown")
                 fname = f"hdf5_sample_{i:06d}"
                 data_ds[i] = arr
-                fn_ds[i]   = fname
-                class_counts[cls]  = class_counts.get(cls, 0) + 1
+                fn_ds[i] = fname
+                class_counts[cls] = class_counts.get(cls, 0) + 1
                 domain_counts[domain_str] = domain_counts.get(domain_str, 0) + 1
-                manifest_rows.append({
-                    "filename":     fname,
-                    "group":        "main_positive",
-                    "class":        cls,
-                    "source_dir":   rel_src,
-                    "domain":       domain_str,
-                    "is_augmented": int(_is_augmented(fname)),
-                    "sha256":       sha256_of_array(arr),
-                })
+                manifest_rows.append(
+                    {
+                        "filename": fname,
+                        "group": "main_positive",
+                        "class": cls,
+                        "source_dir": rel_src,
+                        "domain": domain_str,
+                        "is_augmented": int(_is_augmented(fname)),
+                        "sha256": sha256_of_array(arr),
+                    }
+                )
             if end % 5000 == 0 or end == n:
                 print(f"  main_positive: {end}/{n}...")
             start = end
@@ -335,7 +350,7 @@ def compute_overlap_stats(manifest_rows):
     # Cross-group: for each ordered pair
     for i, ga in enumerate(GROUP_ORDER):
         set_a = set(by_group[ga])
-        for gb in GROUP_ORDER[i + 1:]:
+        for gb in GROUP_ORDER[i + 1 :]:
             set_b = set(by_group[gb])
             key = f"{ga}_x_{gb}"
             stats[key] = len(set_a & set_b)
@@ -347,15 +362,16 @@ def compute_overlap_stats(manifest_rows):
 # Main
 # ---------------------------------------------------------------------------
 
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dry-run",  action="store_true")
-    parser.add_argument("--out-dir",  default=ASSETS_DIR)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--out-dir", default=ASSETS_DIR)
     args = parser.parse_args()
 
-    out_dir    = os.path.normpath(args.out_dir)
-    out_h5     = os.path.join(out_dir, "dataset_consolidated.h5")
-    out_csv    = os.path.join(out_dir, "manifest_consolidated.csv")
+    out_dir = os.path.normpath(args.out_dir)
+    out_h5 = os.path.join(out_dir, "dataset_consolidated.h5")
+    out_csv = os.path.join(out_dir, "manifest_consolidated.csv")
     out_sha256 = os.path.join(out_dir, "dataset_consolidated.h5.sha256")
 
     print("=" * 70)
@@ -365,11 +381,11 @@ def main():
     print("=" * 70)
 
     for label, path in [
-        ("dataset.h5",               SRC_H5),
-        ("pseudo_data/",             SRC_ADAPTER),
-        ("processed_del/",           SRC_PHASE2),
+        ("dataset.h5", SRC_H5),
+        ("pseudo_data/", SRC_ADAPTER),
+        ("processed_del/", SRC_PHASE2),
         ("processed_negatives_del/", SRC_NEG_PHASE2),
-        ("processed_negatives/",     SRC_NEG),
+        ("processed_negatives/", SRC_NEG),
     ]:
         if not os.path.exists(path):
             print(f"[ERROR] Missing source: {label} -> {path}")
@@ -379,9 +395,9 @@ def main():
     print("\nScanning .npy directories...")
     t0 = time.time()
     npy_adapter = collect_npy_files(SRC_ADAPTER)
-    npy_phase2  = collect_npy_files(SRC_PHASE2)
-    npy_neg_p2  = collect_npy_files(SRC_NEG_PHASE2)
-    npy_neg     = collect_npy_files(SRC_NEG)
+    npy_phase2 = collect_npy_files(SRC_PHASE2)
+    npy_neg_p2 = collect_npy_files(SRC_NEG_PHASE2)
+    npy_neg = collect_npy_files(SRC_NEG)
     with h5py.File(SRC_H5, "r") as f:
         n_main = int(f.attrs["sample_count"])
     total = n_main + len(npy_adapter) + len(npy_phase2) + len(npy_neg_p2) + len(npy_neg)
@@ -414,23 +430,19 @@ def main():
 
         print("\n[2/5] refining_adapter ...")
         grp = dst.create_group("refining_adapter")
-        cc_adapter, dc_adapter = write_group_from_npy(
-            grp, npy_adapter, manifest_rows, "refining_adapter", SRC_ADAPTER)
+        cc_adapter, dc_adapter = write_group_from_npy(grp, npy_adapter, manifest_rows, "refining_adapter", SRC_ADAPTER)
 
         print("\n[3/5] refining_phase2 ...")
         grp = dst.create_group("refining_phase2")
-        cc_phase2, dc_phase2 = write_group_from_npy(
-            grp, npy_phase2, manifest_rows, "refining_phase2", SRC_PHASE2)
+        cc_phase2, dc_phase2 = write_group_from_npy(grp, npy_phase2, manifest_rows, "refining_phase2", SRC_PHASE2)
 
         print("\n[4/5] refining_negative ...")
         grp = dst.create_group("refining_negative")
-        cc_neg_p2, dc_neg_p2 = write_group_from_npy(
-            grp, npy_neg_p2, manifest_rows, "refining_negative", SRC_NEG_PHASE2)
+        cc_neg_p2, dc_neg_p2 = write_group_from_npy(grp, npy_neg_p2, manifest_rows, "refining_negative", SRC_NEG_PHASE2)
 
         print("\n[5/5] negative ...")
         grp = dst.create_group("negative")
-        cc_neg, dc_neg = write_group_from_npy(
-            grp, npy_neg, manifest_rows, "negative", SRC_NEG)
+        cc_neg, dc_neg = write_group_from_npy(grp, npy_neg, manifest_rows, "negative", SRC_NEG)
 
         # ---- cross-group overlap (computed from manifest hashes) ----
         print("\nComputing cross-group overlap stats...")
@@ -440,40 +452,40 @@ def main():
 
         print("\nWriting root attributes...")
         now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-        dst.attrs["creation_date"]           = now
-        dst.attrs["feature_dimension"]       = 506
-        dst.attrs["sequence_length"]         = 20
-        dst.attrs["total_samples"]           = total
-        dst.attrs["gzip_compression_level"]  = GZIP_LEVEL
-        dst.attrs["chunk_shape"]             = str(CHUNK)
+        dst.attrs["creation_date"] = now
+        dst.attrs["feature_dimension"] = 506
+        dst.attrs["sequence_length"] = 20
+        dst.attrs["total_samples"] = total
+        dst.attrs["gzip_compression_level"] = GZIP_LEVEL
+        dst.attrs["chunk_shape"] = str(CHUNK)
         # Relative source paths only
-        dst.attrs["source_main_positive"]        = REL_SRC_H5
-        dst.attrs["source_refining_adapter"]     = REL_SRC_ADAPTER
-        dst.attrs["source_refining_phase2"]      = REL_SRC_PHASE2
-        dst.attrs["source_refining_negative"]    = REL_SRC_NEG_PHASE2
-        dst.attrs["source_negative"]             = REL_SRC_NEG
+        dst.attrs["source_main_positive"] = REL_SRC_H5
+        dst.attrs["source_refining_adapter"] = REL_SRC_ADAPTER
+        dst.attrs["source_refining_phase2"] = REL_SRC_PHASE2
+        dst.attrs["source_refining_negative"] = REL_SRC_NEG_PHASE2
+        dst.attrs["source_negative"] = REL_SRC_NEG
         # Counts
-        dst.attrs["count_main_positive"]     = n_main
-        dst.attrs["count_refining_adapter"]  = len(npy_adapter)
-        dst.attrs["count_refining_phase2"]   = len(npy_phase2)
+        dst.attrs["count_main_positive"] = n_main
+        dst.attrs["count_refining_adapter"] = len(npy_adapter)
+        dst.attrs["count_refining_phase2"] = len(npy_phase2)
         dst.attrs["count_refining_negative"] = len(npy_neg_p2)
-        dst.attrs["count_negative"]          = len(npy_neg)
+        dst.attrs["count_negative"] = len(npy_neg)
         # Class counts
-        dst.attrs["classes_main_positive"]      = json.dumps(cc_main)
-        dst.attrs["classes_refining_adapter"]   = json.dumps(cc_adapter)
-        dst.attrs["classes_refining_phase2"]    = json.dumps(cc_phase2)
-        dst.attrs["classes_refining_negative"]  = json.dumps(cc_neg_p2)
-        dst.attrs["classes_negative"]           = json.dumps(cc_neg)
+        dst.attrs["classes_main_positive"] = json.dumps(cc_main)
+        dst.attrs["classes_refining_adapter"] = json.dumps(cc_adapter)
+        dst.attrs["classes_refining_phase2"] = json.dumps(cc_phase2)
+        dst.attrs["classes_refining_negative"] = json.dumps(cc_neg_p2)
+        dst.attrs["classes_negative"] = json.dumps(cc_neg)
         # Domain counts per group
-        dst.attrs["domain_counts_main_positive"]      = json.dumps(dc_main)
-        dst.attrs["domain_counts_refining_adapter"]   = json.dumps(dc_adapter)
-        dst.attrs["domain_counts_refining_phase2"]    = json.dumps(dc_phase2)
-        dst.attrs["domain_counts_refining_negative"]  = json.dumps(dc_neg_p2)
-        dst.attrs["domain_counts_negative"]           = json.dumps(dc_neg)
+        dst.attrs["domain_counts_main_positive"] = json.dumps(dc_main)
+        dst.attrs["domain_counts_refining_adapter"] = json.dumps(dc_adapter)
+        dst.attrs["domain_counts_refining_phase2"] = json.dumps(dc_phase2)
+        dst.attrs["domain_counts_refining_negative"] = json.dumps(dc_neg_p2)
+        dst.attrs["domain_counts_negative"] = json.dumps(dc_neg)
         # Overlap + notes
-        dst.attrs["overlap_stats"]           = json.dumps(overlap_stats)
-        dst.attrs["label_encoding_note"]     = LABEL_ENCODING_NOTE
-        dst.attrs["notes"]                   = NOTES
+        dst.attrs["overlap_stats"] = json.dumps(overlap_stats)
+        dst.attrs["label_encoding_note"] = LABEL_ENCODING_NOTE
+        dst.attrs["notes"] = NOTES
 
     h5_size = os.stat(out_h5).st_size
     print(f"\nHDF5 written: {h5_size/1e9:.3f} GB  ({(time.time()-t_write)/60:.1f} min)")

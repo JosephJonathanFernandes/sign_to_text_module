@@ -9,10 +9,11 @@ Usage:
     python train_kfold_resume.py --list             # Show completed folds
 """
 
+import argparse
+import json
 import os
 import sys
-import json
-import argparse
+
 from src.core.config import get_config
 from src.utils.pipeline_logger import setup_pipeline_logger
 
@@ -26,7 +27,7 @@ def _load_manifest(cfg) -> dict:
     if not os.path.exists(manifest_file):
         return {}
     try:
-        with open(manifest_file, "r", encoding="utf-8") as handle:
+        with open(manifest_file, encoding="utf-8") as handle:
             return json.load(handle)
     except (OSError, json.JSONDecodeError):
         return {}
@@ -81,16 +82,16 @@ def list_completed_folds():
     cfg = get_config()
     ensemble_dir = cfg.paths.ensemble_dir
     manifest = _bootstrap_manifest_if_needed(cfg)
-    
+
     if not os.path.isdir(ensemble_dir):
         print(f"[INFO] Ensemble directory not found: {ensemble_dir}")
         print("[INFO] No folds have been trained yet.")
         return
-    
+
     print(f"\n{'='*60}")
-    print(f"  Fold Status")
+    print("  Fold Status")
     print(f"{'='*60}")
-    
+
     completed = []
     manifest_completed = sorted({int(fold) for fold in manifest.get("completed_folds", [])})
     manifest_folds = manifest.get("folds", {})
@@ -107,7 +108,7 @@ def list_completed_folds():
             print(f"  [~] fold_{i}.pth exists, but not recorded in manifest ({size:.1f} MB)")
         else:
             print(f"  [ ] fold_{i}.pth (not trained)")
-    
+
     if completed:
         next_fold = max(completed) + 1
         if next_fold < cfg.paths.num_folds:
@@ -115,14 +116,14 @@ def list_completed_folds():
         else:
             print(f"\nAll {cfg.paths.num_folds} folds completed!")
     else:
-        print(f"\nStart training from fold 0")
+        print("\nStart training from fold 0")
 
     if manifest:
         print(f"\nManifest: {_manifest_path(cfg)}")
         print(f"Manifest status: {manifest.get('status', 'unknown')}")
         if manifest.get("bootstrapped_from_checkpoints"):
             print("Manifest source: inferred from existing checkpoints")
-    
+
     print(f"{'='*60}\n")
 
 
@@ -130,16 +131,16 @@ def train_kfold_from_fold(start_fold: int):
     """Train k-fold starting from a specific fold."""
     cfg = get_config()
     num_folds = cfg.paths.num_folds
-    
+
     # Validate start_fold
     if start_fold < 0 or start_fold >= num_folds:
         print(f"[ERROR] start_fold must be between 0 and {num_folds - 1}")
         sys.exit(1)
-    
+
     # Check which folds already exist
     ensemble_dir = cfg.paths.ensemble_dir
     os.makedirs(ensemble_dir, exist_ok=True)
-    
+
     manifest = _load_manifest(cfg)
     completed = sorted({int(fold) for fold in manifest.get("completed_folds", []) if int(fold) < start_fold})
     if not completed:
@@ -147,35 +148,32 @@ def train_kfold_from_fold(start_fold: int):
             fold_path = os.path.join(ensemble_dir, f"fold_{i}.pth")
             if os.path.exists(fold_path):
                 completed.append(i)
-    
+
     if len(completed) < start_fold:
         missing_folds = [i for i in range(start_fold) if i not in completed]
         print(f"[WARNING] Missing folds {missing_folds} that come before fold {start_fold}")
-        print(f"[WARNING] Starting anyway, but results may be incomplete.\n")
-    
+        print("[WARNING] Starting anyway, but results may be incomplete.\n")
+
     # Import and run training with start_fold
     from src.training.train import train_kfold
-    
+
     pipeline_log = setup_pipeline_logger("kfold_resume")
-    
+
     with pipeline_log.capture_stdio():
         pipeline_log.event(
             "kfold_resume_start",
             start_fold=start_fold,
             num_folds=num_folds,
         )
-        
+
         print("=" * 60)
-        print(f"  K-Fold Training (Resume)")
+        print("  K-Fold Training (Resume)")
         print(f"  Starting from fold {start_fold} of {num_folds}")
         print("=" * 60)
         print()
-        
-        fold_accs = train_kfold(
-            pipeline_log=pipeline_log,
-            start_fold=start_fold
-        )
-        
+
+        fold_accs = train_kfold(pipeline_log=pipeline_log, start_fold=start_fold)
+
         pipeline_log.event(
             "kfold_resume_end",
             fold_accuracies=fold_accs,
@@ -193,23 +191,19 @@ Examples:
   python train_kfold_resume.py                  # Train all folds from 0
   python train_kfold_resume.py --start-fold 2  # Resume from fold 2
   python train_kfold_resume.py --start-fold 3  # Resume from fold 3
-        """
+        """,
     )
-    
+
+    parser.add_argument("--list", action="store_true", help="List completed folds and exit")
+
     parser.add_argument(
-        "--list", action="store_true",
-        help="List completed folds and exit"
+        "--start-fold", type=int, default=0, help="Start training from this fold (0-indexed, default: 0)"
     )
-    
-    parser.add_argument(
-        "--start-fold", type=int, default=0,
-        help="Start training from this fold (0-indexed, default: 0)"
-    )
-    
+
     args = parser.parse_args()
-    
+
     if args.list:
         list_completed_folds()
         sys.exit(0)
-    
+
     train_kfold_from_fold(args.start_fold)

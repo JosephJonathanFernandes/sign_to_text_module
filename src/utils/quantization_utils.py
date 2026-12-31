@@ -17,8 +17,8 @@ from __future__ import annotations
 import os
 import tempfile
 import time
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Iterable, Sequence
 
 import numpy as np
 import torch
@@ -181,10 +181,12 @@ def build_quantized_model_from_bundle(checkpoint: dict) -> SignLanguageGRU:
         model = SignLanguageGRU(num_classes=num_classes, **model_kwargs)
     else:
         # Fall back to inferring architecture from the quantized state dict.
-        model = build_model_from_checkpoint({
-            "num_classes": num_classes,
-            "model_state_dict": checkpoint["quantized_state_dict"],
-        })
+        model = build_model_from_checkpoint(
+            {
+                "num_classes": num_classes,
+                "model_state_dict": checkpoint["quantized_state_dict"],
+            }
+        )
     model = quantize_sign_language_model(model)
 
     quantized_state = checkpoint.get("quantized_state_dict")
@@ -196,7 +198,9 @@ def build_quantized_model_from_bundle(checkpoint: dict) -> SignLanguageGRU:
     return model
 
 
-def load_model_artifact(path: str, map_location: str | torch.device = "cpu") -> tuple[nn.Module, list[str] | None, int, bool, dict]:
+def load_model_artifact(
+    path: str, map_location: str | torch.device = "cpu"
+) -> tuple[nn.Module, list[str] | None, int, bool, dict]:
     """Load either a fp32 checkpoint or a quantized bundle.
 
     Returns:

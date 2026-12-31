@@ -1,8 +1,9 @@
+import numpy as np
 import torch
 import torch.nn as nn
-import torch.optim as optim
 import torch.nn.functional as F
-import numpy as np
+import torch.optim as optim
+
 
 def setup_tent(model: nn.Module, lr: float = 1e-5) -> optim.Optimizer:
     """
@@ -51,7 +52,7 @@ def tent_adapt_step(
     to prevent high-entropy transition noise (epenthesis) from corrupting weights.
     """
     logits_dict = model(x, proximity=proximity)
-    logits = logits_dict['sign_logits'] if isinstance(logits_dict, dict) else logits_dict
+    logits = logits_dict["sign_logits"] if isinstance(logits_dict, dict) else logits_dict
 
     probs = F.softmax(logits, dim=1)
     num_classes = probs.shape[1]
@@ -83,14 +84,13 @@ class TentWrapper:
     """
     Stateful wrapper for online Selective TENT adaptation with anchor regularization.
     """
+
     def __init__(self, model: nn.Module, lr: float = 1e-5, reset_state: bool = False):
         self.model = model
         self.lr = lr
         self.reset_state = reset_state
 
-        self.original_state = {
-            k: v.detach().clone() for k, v in model.state_dict().items()
-        }
+        self.original_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
         self.optimizer = setup_tent(self.model, self.lr)
 
     def adapt_and_predict(
@@ -102,7 +102,7 @@ class TentWrapper:
         if not adapt:
             with torch.no_grad():
                 logits_dict = self.model(x, proximity=proximity)
-                return logits_dict['sign_logits'] if isinstance(logits_dict, dict) else logits_dict
+                return logits_dict["sign_logits"] if isinstance(logits_dict, dict) else logits_dict
 
         with torch.enable_grad():
             logits = tent_adapt_step(

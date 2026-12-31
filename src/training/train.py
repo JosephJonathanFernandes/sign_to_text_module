@@ -66,23 +66,23 @@ def _compute_inverse_class_weights(
     Normalized so average weight ~= 1 for stable optimization.
     """
     class_counts = np.bincount(labels, minlength=num_classes)
-    
+
     # Create mask of classes that actually exist in the dataset
     valid_mask = class_counts > 0
     class_weights = np.zeros(num_classes, dtype=float)
-    
+
     # Apply power transformation only for valid classes
     class_weights[valid_mask] = (1.0 / class_counts[valid_mask].astype(float)) ** CLASS_WEIGHT_POWER
-    
+
     # Explicitly boost the reject class weight to force epenthesis suppression
     if reject_idx != -1 and reject_idx < num_classes and valid_mask[reject_idx]:
         class_weights[reject_idx] *= reject_multiplier
-        
+
     # Normalize so average weight of valid classes is exactly 1.0
     num_valid = valid_mask.sum()
     if num_valid > 0:
         class_weights = class_weights / class_weights.sum() * num_valid
-        
+
     return torch.FloatTensor(class_weights).to(DEVICE)
 
 
@@ -157,6 +157,7 @@ def _finalize_kfold_manifest(manifest: dict, fold_accs: list[float]) -> None:
 
 # ── Mixup Utility ─────────────────────────────────────────────────
 
+
 def mixup_data(x, y, alpha=0.3):
     """Mixup: interpolate random training pairs."""
     if alpha > 0:
@@ -170,8 +171,7 @@ def mixup_data(x, y, alpha=0.3):
 
 def mixup_criterion(criterion, logits, y_a, y_b, lam):
     """Loss for mixup: weighted sum of both targets."""
-    return (lam * criterion(logits, y_a)
-            + (1 - lam) * criterion(logits, y_b))
+    return lam * criterion(logits, y_a) + (1 - lam) * criterion(logits, y_b)
 
 
 def _is_augmented_sample(name: str) -> bool:
@@ -247,7 +247,7 @@ def _build_disjoint_folds(
         for fold in range(num_folds):
             fold_size = base + (1 if fold < remainder else 0)
             if fold_size:
-                folds[fold].extend(cls_indices[cursor:cursor + fold_size])
+                folds[fold].extend(cls_indices[cursor : cursor + fold_size])
             cursor += fold_size
 
     return [np.asarray(fold, dtype=np.int64) for fold in folds]
@@ -277,14 +277,16 @@ def _resolve_phase_neg_root(
 
 # ── Focal Loss (for hard sample mining) ──────────────────────────────
 
+
 class FocalLoss(nn.Module):
     """
     Focal Loss for addressing class imbalance and hard samples.
     Reduces loss weight for easy samples, focuses on hard negatives.
-    
+
     Reference: Lin et al. "Focal Loss for Dense Object Detection" (RetinaNet)
     """
-    def __init__(self, alpha=0.25, gamma=2.0, weight=None, reduction='mean'):
+
+    def __init__(self, alpha=0.25, gamma=2.0, weight=None, reduction="mean"):
         """
         Args:
             alpha: Weighting factor for rare class samples (0-1).
@@ -294,7 +296,7 @@ class FocalLoss(nn.Module):
             weight: Class weights (from imbalanced dataset)
             reduction: 'mean' or 'sum'
         """
-        super(FocalLoss, self).__init__()
+        super().__init__()
         self.alpha = alpha
         self.gamma = gamma
         self.weight = weight
@@ -306,9 +308,7 @@ class FocalLoss(nn.Module):
             inputs: (N, C) logits from model
             targets: (N,) ground truth class indices
         """
-        ce_loss = nn.functional.cross_entropy(
-            inputs, targets, weight=self.weight, reduction='none'
-        )
+        ce_loss = nn.functional.cross_entropy(inputs, targets, weight=self.weight, reduction="none")
 
         # Get probability of true class
         p_t = torch.exp(-ce_loss)
@@ -319,9 +319,9 @@ class FocalLoss(nn.Module):
         # Applied focal loss
         focal_loss = self.alpha * focal_weight * ce_loss
 
-        if self.reduction == 'mean':
+        if self.reduction == "mean":
             return focal_loss.mean()
-        elif self.reduction == 'sum':
+        elif self.reduction == "sum":
             return focal_loss.sum()
         else:
             return focal_loss
@@ -364,7 +364,7 @@ def create_data_loaders(
         archived_root=archived_root,
         archived_weight=archived_weight,
     )
-    total = len(full_ds)
+    len(full_ds)
 
     # Extract labels for stratified splitting
     # samples are (path, label, weight)
@@ -403,14 +403,8 @@ def create_data_loaders(
         train_labels, full_ds.num_classes, reject_idx=reject_idx, reject_multiplier=50.0
     )
 
-    print(
-        f"[Data] Train: {len(train_ds)} (balanced+aug) "
-        f"| Val: {len(val_idx)}"
-    )
-    print(
-        "[Data] Class weights: "
-        f"{[f'{w:.2f}' for w in class_weights.tolist()]}"
-    )
+    print(f"[Data] Train: {len(train_ds)} (balanced+aug) " f"| Val: {len(val_idx)}")
+    print("[Data] Class weights: " f"{[f'{w:.2f}' for w in class_weights.tolist()]}")
     return (
         train_loader,
         val_loader,
@@ -443,9 +437,7 @@ class _BalancedAugSubset(torch.utils.data.Dataset):
         reject_label = getattr(parent, "neg_label", "__reject__")
         reject_idx = parent.class_to_idx.get(reject_label)
 
-        non_reject_counts = [
-            len(v) for cls, v in class_indices.items() if cls != reject_idx
-        ]
+        non_reject_counts = [len(v) for cls, v in class_indices.items() if cls != reject_idx]
         max_count = max(non_reject_counts) if non_reject_counts else max(len(v) for v in class_indices.values())
         self.balanced_indices = []
         for cls, idxs in sorted(class_indices.items()):
@@ -472,15 +464,16 @@ class _BalancedAugSubset(torch.utils.data.Dataset):
 
     def __getitem__(self, idx):
         import numpy as np
+
         real_idx = self.balanced_indices[idx]
         fpath, label, weight, domain_idx = self.parent.samples[real_idx]
-        
-        if getattr(self.parent, 'use_hdf5', False) and real_idx < getattr(self.parent, 'num_hdf5_samples', 0):
+
+        if getattr(self.parent, "use_hdf5", False) and real_idx < getattr(self.parent, "num_hdf5_samples", 0):
             self.parent._ensure_open()
             seq = self.parent.h5["features"][real_idx].copy()
         else:
             seq = np.load(fpath).astype(np.float32)
-            
+
         seq, proximity = ISLDataset._prepare_sequence(seq, augment=True)
         return (
             torch.from_numpy(seq),
@@ -503,15 +496,16 @@ class _PlainSubset(torch.utils.data.Dataset):
 
     def __getitem__(self, idx):
         import numpy as np
+
         real_idx = self.indices[idx]
         fpath, label, weight, domain_idx = self.parent.samples[real_idx]
-        
-        if getattr(self.parent, 'use_hdf5', False) and real_idx < getattr(self.parent, 'num_hdf5_samples', 0):
+
+        if getattr(self.parent, "use_hdf5", False) and real_idx < getattr(self.parent, "num_hdf5_samples", 0):
             self.parent._ensure_open()
             seq = self.parent.h5["features"][real_idx].copy()
         else:
             seq = np.load(fpath).astype(np.float32)
-            
+
         seq, proximity = ISLDataset._prepare_sequence(seq, augment=False)
         return (
             torch.from_numpy(seq),
@@ -548,10 +542,10 @@ def train_one_epoch(
         domains = domains.to(DEVICE)
 
         optimizer.zero_grad()
-        
+
         # Calculate lambda_val for GRL smoothly over steps
         p = float(epoch - 1 + i / total_steps) / total_epochs
-        lambda_val = 2. / (1. + np.exp(-10. * p)) - 1.
+        lambda_val = 2.0 / (1.0 + np.exp(-10.0 * p)) - 1.0
 
         # Apply Mixup or CutMix if enabled
         if use_mixup and USE_MIXUP and np.random.rand() < MIXUP_PROB:
@@ -577,8 +571,7 @@ def train_one_epoch(
 
             # Accuracy on original labels (approximate - weighted sum)
             preds = sign_logits.argmax(dim=1)
-            correct += (lam * (preds == y_a).float().sum().item()
-                        + (1 - lam) * (preds == y_b).float().sum().item())
+            correct += lam * (preds == y_a).float().sum().item() + (1 - lam) * (preds == y_b).float().sum().item()
         else:
             # Standard training: get per-sample losses then weight
             outputs = model(sequences, proximity=proximity, lambda_val=lambda_val)
@@ -600,9 +593,7 @@ def train_one_epoch(
         loss.backward()
 
         # Gradient clipping
-        nn.utils.clip_grad_norm_(
-            model.parameters(), GRAD_CLIP
-        )
+        nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP)
 
         optimizer.step()
 
@@ -665,14 +656,14 @@ def train(
     lr: float | None = None,
 ) -> SignLanguageGRU:
     """
-        Full training loop with:
-            - Weighted CrossEntropyLoss (inverse class frequency)
-      - Mixup augmentation
-      - AdamW with weight decay
-      - ReduceLROnPlateau scheduler
-      - Early stopping
-      - Gradient clipping
-      - Best model checkpointing
+      Full training loop with:
+          - Weighted CrossEntropyLoss (inverse class frequency)
+    - Mixup augmentation
+    - AdamW with weight decay
+    - ReduceLROnPlateau scheduler
+    - Early stopping
+    - Gradient clipping
+    - Best model checkpointing
     """
     if pipeline_log is not None:
         pipeline_log.event(
@@ -686,7 +677,7 @@ def train(
 
     # Allow caller to override number of epochs and learning rate for fine-tuning
     epochs = int(epochs) if epochs is not None else NUM_EPOCHS
-    effective_lr = float(lr) if lr is not None else LEARNING_RATE
+    float(lr) if lr is not None else LEARNING_RATE
 
     model = SignLanguageGRU(num_classes=num_classes, num_domains=num_domains).to(DEVICE)
 
@@ -707,13 +698,13 @@ def train(
             alpha=FOCAL_ALPHA,
             gamma=FOCAL_GAMMA,
             weight=class_weights,
-            reduction='none',
+            reduction="none",
         )
     else:
         criterion = nn.CrossEntropyLoss(
             weight=class_weights,
             label_smoothing=LABEL_SMOOTHING,
-            reduction='none',
+            reduction="none",
         )
 
     domain_criterion = None
@@ -726,16 +717,15 @@ def train(
         weight_decay=WEIGHT_DECAY,
     )
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer, mode="max", factor=0.5,
+        optimizer,
+        mode="max",
+        factor=0.5,
         patience=SCHEDULER_PATIENCE,
     )
 
     # Parameter count
     total_p = sum(p.numel() for p in model.parameters())
-    train_p = sum(
-        p.numel() for p in model.parameters()
-        if p.requires_grad
-    )
+    train_p = sum(p.numel() for p in model.parameters() if p.requires_grad)
     print(f"[Model] Params: {total_p:,} | Trainable: {train_p:,}")
     print(f"[Model] Architecture:\n{model}\n")
 
@@ -752,12 +742,15 @@ def train(
         t0 = time.time()
 
         tr_loss, tr_acc, tr_dom_acc = train_one_epoch(
-            model, train_loader, criterion, optimizer,
-            domain_criterion=domain_criterion, epoch=epoch, total_epochs=epochs
+            model,
+            train_loader,
+            criterion,
+            optimizer,
+            domain_criterion=domain_criterion,
+            epoch=epoch,
+            total_epochs=epochs,
         )
-        va_loss, va_acc, va_dom_acc = validate(
-            model, val_loader, criterion, domain_criterion=domain_criterion
-        )
+        va_loss, va_acc, va_dom_acc = validate(model, val_loader, criterion, domain_criterion=domain_criterion)
 
         # Step scheduler based on val accuracy
         scheduler.step(va_acc)
@@ -781,14 +774,17 @@ def train(
         if va_acc > best_val_acc:
             best_val_acc = va_acc
             no_improve = 0
-            torch.save({
-                "epoch": epoch,
-                "model_state_dict": model.state_dict(),
-                "optimizer_state_dict": optimizer.state_dict(),
-                "val_acc": va_acc,
-                "num_classes": num_classes,
-                "classes": classes_list or [],
-            }, MODEL_SAVE_PATH)
+            torch.save(
+                {
+                    "epoch": epoch,
+                    "model_state_dict": model.state_dict(),
+                    "optimizer_state_dict": optimizer.state_dict(),
+                    "val_acc": va_acc,
+                    "num_classes": num_classes,
+                    "classes": classes_list or [],
+                },
+                MODEL_SAVE_PATH,
+            )
             if pipeline_log is not None:
                 pipeline_log.event(
                     "train_best_checkpoint",
@@ -810,10 +806,7 @@ def train(
 
         # Early stopping
         if no_improve >= PATIENCE:
-            print(
-                f"\n[Early Stop] No improvement for "
-                f"{PATIENCE} epochs. Stopping."
-            )
+            print(f"\n[Early Stop] No improvement for " f"{PATIENCE} epochs. Stopping.")
             if pipeline_log is not None:
                 pipeline_log.event(
                     "train_early_stop",
@@ -884,12 +877,18 @@ def _train_fold(
     val_ds = _PlainSubset(full_ds, val_idx.tolist())
 
     train_loader = DataLoader(
-        train_ds, batch_size=BATCH_SIZE, shuffle=True,
-        num_workers=0, pin_memory=False,
+        train_ds,
+        batch_size=BATCH_SIZE,
+        shuffle=True,
+        num_workers=0,
+        pin_memory=False,
     )
     val_loader = DataLoader(
-        val_ds, batch_size=BATCH_SIZE, shuffle=False,
-        num_workers=0, pin_memory=False,
+        val_ds,
+        batch_size=BATCH_SIZE,
+        shuffle=False,
+        num_workers=0,
+        pin_memory=False,
     )
 
     # Class weights from this fold's training set (inverse frequency)
@@ -907,7 +906,7 @@ def _train_fold(
             alpha=FOCAL_ALPHA,
             gamma=FOCAL_GAMMA,
             weight=class_weights,
-            reduction='mean',
+            reduction="mean",
         )
     else:
         criterion = nn.CrossEntropyLoss(
@@ -948,14 +947,17 @@ def _train_fold(
         if va_acc > best_val_acc:
             best_val_acc = va_acc
             no_improve = 0
-            torch.save({
-                "epoch": epoch,
-                "model_state_dict": model.state_dict(),
-                "val_acc": va_acc,
-                "num_classes": num_classes,
-                "classes": full_ds.classes,
-                "fold": fold,
-            }, save_path)
+            torch.save(
+                {
+                    "epoch": epoch,
+                    "model_state_dict": model.state_dict(),
+                    "val_acc": va_acc,
+                    "num_classes": num_classes,
+                    "classes": full_ds.classes,
+                    "fold": fold,
+                },
+                save_path,
+            )
             if pipeline_log is not None:
                 pipeline_log.event(
                     "kfold_fold_best_checkpoint",
@@ -969,7 +971,9 @@ def _train_fold(
             no_improve += 1
 
         if epoch % 10 == 0 or marker:
-            print(f"   F{fold} Ep {epoch:>3} | tr {tr_acc:>5.1f}% | va {va_acc:>5.1f}% | lr {cur_lr:.1e} | {elapsed:.1f}s{marker}")
+            print(
+                f"   F{fold} Ep {epoch:>3} | tr {tr_acc:>5.1f}% | va {va_acc:>5.1f}% | lr {cur_lr:.1e} | {elapsed:.1f}s{marker}"
+            )
 
         if no_improve >= PATIENCE:
             print(f"   F{fold} Early stop at epoch {epoch}")
@@ -1007,7 +1011,7 @@ def train_kfold(
     Train NUM_FOLDS models using disjoint K-fold CV.
     Saves each fold model to ENSEMBLE_DIR/fold_N.pth.
     Returns list of per-fold best validation accuracies.
-    
+
     Args:
         pipeline_log: Optional logger for pipeline events
         start_fold: Starting fold index (0-indexed). Default: 0
@@ -1025,9 +1029,7 @@ def train_kfold(
     )
 
     # Build disjoint folds with class-balanced random partitioning.
-    folds = _build_disjoint_folds(
-        full_ds.samples, labels, NUM_FOLDS, RANDOM_SEED
-    )
+    folds = _build_disjoint_folds(full_ds.samples, labels, NUM_FOLDS, RANDOM_SEED)
     split_iter = []
     for fold in range(NUM_FOLDS):
         val_idx = folds[fold]
@@ -1051,17 +1053,12 @@ def train_kfold(
             num_classes=int(num_classes),
         )
 
-    total_p = sum(
-        p.numel() for p in SignLanguageGRU(num_classes).parameters()
-    )
+    total_p = sum(p.numel() for p in SignLanguageGRU(num_classes).parameters())
     print(f"[Model] Params per fold: {total_p:,}\n")
 
     for fold, (train_idx, val_idx) in enumerate(split_iter[start_fold:], start=start_fold):
         save_path = os.path.join(ENSEMBLE_DIR, f"fold_{fold}.pth")
-        print(
-            f"--- Fold {fold} ---  "
-            f"train={len(train_idx)}  val={len(val_idx)}"
-        )
+        print(f"--- Fold {fold} ---  " f"train={len(train_idx)}  val={len(val_idx)}")
 
         best_acc = _train_fold(
             full_ds,
@@ -1087,10 +1084,7 @@ def train_kfold(
     print("  K-Fold Results")
     print(f"  Per-fold accuracies: {[f'{a:.1f}%' for a in fold_accs]}")
     print(f"  Mean accuracy:       {avg_acc:.2f}%")
-    print(
-        f"  Overall accuracy:    {overall_acc:.2f}%  "
-        f"({all_val_correct}/{all_val_total})"
-    )
+    print(f"  Overall accuracy:    {overall_acc:.2f}%  " f"({all_val_correct}/{all_val_total})")
     print(f"  Models saved to:     {ENSEMBLE_DIR}/")
     print(f"{'='*60}")
     if pipeline_log is not None:
@@ -1104,21 +1098,25 @@ def train_kfold(
     return fold_accs
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Training runner (single split or K-fold)")
-    parser.add_argument('--kfold', type=int, default=0, help='Run K-fold cross-validation with this many folds (overrides config)')
-    parser.add_argument('--epochs', type=int, default=NUM_EPOCHS, help='Number of training epochs')
-    parser.add_argument('--lr', type=float, default=LEARNING_RATE, help='Learning rate')
-    parser.add_argument('--neg-root', type=str, default=None, help='Path to processed_negatives root to include as reject class')
+    parser.add_argument(
+        "--kfold", type=int, default=0, help="Run K-fold cross-validation with this many folds (overrides config)"
+    )
+    parser.add_argument("--epochs", type=int, default=NUM_EPOCHS, help="Number of training epochs")
+    parser.add_argument("--lr", type=float, default=LEARNING_RATE, help="Learning rate")
+    parser.add_argument(
+        "--neg-root", type=str, default=None, help="Path to processed_negatives root to include as reject class"
+    )
     args = parser.parse_args()
 
-    globals()['NUM_EPOCHS'] = int(args.epochs)
-    globals()['LEARNING_RATE'] = float(args.lr)
+    globals()["NUM_EPOCHS"] = int(args.epochs)
+    globals()["LEARNING_RATE"] = float(args.lr)
 
     # If K-fold requested, run k-fold pipeline
     if args.kfold and args.kfold > 0:
         # Override module NUM_FOLDS for this run
-        globals()['NUM_FOLDS'] = int(args.kfold)
+        globals()["NUM_FOLDS"] = int(args.kfold)
         print(f"[Main] Running K-Fold with {globals()['NUM_FOLDS']} folds")
         fold_accs = train_kfold(
             pipeline_log=None,
@@ -1131,13 +1129,19 @@ if __name__ == '__main__':
         avg = float(np.mean(fold_accs)) if fold_accs else 0.0
         std = float(np.std(fold_accs)) if fold_accs else 0.0
         best_idx = int(np.argmax(fold_accs)) if fold_accs else -1
-        print(f"K-Fold summary: mean={avg:.2f}% std={std:.2f}% best_fold={best_idx} best_acc={fold_accs[best_idx] if best_idx>=0 else None}")
+        print(
+            f"K-Fold summary: mean={avg:.2f}% std={std:.2f}% best_fold={best_idx} best_acc={fold_accs[best_idx] if best_idx>=0 else None}"
+        )
         raise SystemExit(0)
 
     # Single-run training
     train_loader, val_loader, num_classes, class_weights, full_ds = create_data_loaders(neg_root=args.neg_root)
     model = train(
-        train_loader, val_loader, num_classes, class_weights,
-        classes_list=full_ds.classes, num_domains=len(full_ds.domains)
+        train_loader,
+        val_loader,
+        num_classes,
+        class_weights,
+        classes_list=full_ds.classes,
+        num_domains=len(full_ds.domains),
     )
     print(f"[Done] Training complete. Model saved to {MODEL_SAVE_PATH}")

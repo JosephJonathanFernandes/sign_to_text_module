@@ -14,8 +14,9 @@ tests validate the rollback *mechanism* in isolation:
 """
 
 import os
-import tempfile
 import shutil
+import tempfile
+
 import numpy as np
 import pytest
 import torch
@@ -23,7 +24,7 @@ import torch
 pytestmark = pytest.mark.unit
 
 # Minimum acceptable F1 drop before rollback should trigger
-ROLLBACK_F1_THRESHOLD = 0.05   # 5 percentage point drop triggers rollback
+ROLLBACK_F1_THRESHOLD = 0.05  # 5 percentage point drop triggers rollback
 STABLE_ONNX_PATH = "models/model.onnx"
 STABLE_PTH_PATH = "models/model.pth"
 
@@ -62,6 +63,7 @@ def _should_rollback(stable_f1: float, current_f1: float, threshold: float = ROL
 # F1 degradation detection logic
 # ─────────────────────────────────────────────────────────
 
+
 class TestRollbackTriggerLogic:
     def test_rollback_not_triggered_when_f1_stable(self):
         """No rollback when F1 is identical to baseline."""
@@ -93,6 +95,7 @@ class TestRollbackTriggerLogic:
 # F1 computation correctness
 # ─────────────────────────────────────────────────────────
 
+
 class TestF1Computation:
     def test_perfect_predictions_f1_is_1(self):
         preds = [0, 1, 2, 0, 1, 2]
@@ -117,20 +120,20 @@ class TestF1Computation:
 # Stable checkpoint accessibility
 # ─────────────────────────────────────────────────────────
 
+
 class TestStableCheckpointRollback:
     def test_stable_onnx_checkpoint_exists(self):
         """Stable ONNX checkpoint must exist for rollback to be possible."""
-        assert os.path.exists(STABLE_ONNX_PATH), \
-            f"Stable ONNX checkpoint not found at {STABLE_ONNX_PATH}"
+        assert os.path.exists(STABLE_ONNX_PATH), f"Stable ONNX checkpoint not found at {STABLE_ONNX_PATH}"
 
     def test_stable_pth_checkpoint_exists(self):
         """Stable PyTorch checkpoint must exist for fallback rollback."""
-        assert os.path.exists(STABLE_PTH_PATH), \
-            f"Stable PyTorch checkpoint not found at {STABLE_PTH_PATH}"
+        assert os.path.exists(STABLE_PTH_PATH), f"Stable PyTorch checkpoint not found at {STABLE_PTH_PATH}"
 
     def test_stable_onnx_loadable(self):
         """Stable ONNX checkpoint can be loaded by onnxruntime."""
         from src.inference.onnx_ensemble import load_onnx_model
+
         model = load_onnx_model(STABLE_ONNX_PATH, pytorch_fallback_path=STABLE_PTH_PATH, device="cpu")
         assert model is not None
 
@@ -162,9 +165,7 @@ class TestStableCheckpointRollback:
         rollback_out = session_rb.run(None, {"input_seq": seq, "proximity": prox})[0][0]
         rollback_pred = int(np.argmax(_softmax(rollback_out)))
 
-        assert stable_pred == rollback_pred, (
-            "Rollback to stable checkpoint did not restore original prediction"
-        )
+        assert stable_pred == rollback_pred, "Rollback to stable checkpoint did not restore original prediction"
 
     def test_degraded_model_triggers_rollback(self):
         """
@@ -186,6 +187,4 @@ class TestStableCheckpointRollback:
 
         # Verify rollback condition is triggered
         should_rb = _should_rollback(stable_f1, degraded_f1, threshold=ROLLBACK_F1_THRESHOLD)
-        assert should_rb, (
-            f"Rollback should trigger: stable_f1={stable_f1:.3f}, degraded_f1={degraded_f1:.3f}"
-        )
+        assert should_rb, f"Rollback should trigger: stable_f1={stable_f1:.3f}, degraded_f1={degraded_f1:.3f}"

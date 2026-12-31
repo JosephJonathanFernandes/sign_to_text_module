@@ -36,12 +36,12 @@ class EnsembleModel:
         self.is_pytorch = model_type == "pytorch"
         self.is_onnx = model_type == "onnx"
 
-    def __call__(self, tensor: torch.Tensor, proximity: Optional[torch.Tensor] = None) -> torch.Tensor:
+    def __call__(self, tensor: torch.Tensor, proximity: torch.Tensor | None = None) -> torch.Tensor:
         """Allow EnsembleModel to be invoked like a PyTorch nn.Module (returns (1, C) tensor)."""
         logits = self.infer(tensor, proximity)
         return torch.from_numpy(logits).unsqueeze(0).to(tensor.device)
 
-    def infer(self, tensor: torch.Tensor, proximity: Optional[torch.Tensor] = None) -> np.ndarray:
+    def infer(self, tensor: torch.Tensor, proximity: torch.Tensor | None = None) -> np.ndarray:
         """Run inference and return logits / log-probabilities as 1D numpy array."""
         if self.is_pytorch:
             return self._infer_pytorch(tensor, proximity)
@@ -51,14 +51,14 @@ class EnsembleModel:
             raise ValueError(f"Unknown model type: {self.model_type}")
 
     @torch.no_grad()
-    def _infer_pytorch(self, tensor: torch.Tensor, proximity: Optional[torch.Tensor] = None) -> np.ndarray:
+    def _infer_pytorch(self, tensor: torch.Tensor, proximity: torch.Tensor | None = None) -> np.ndarray:
         """PyTorch inference."""
         logits = self.model(tensor, proximity=proximity)
         if isinstance(logits, dict):
             logits = logits["sign_logits"]
         return logits.cpu().detach().numpy()[0]
 
-    def _infer_onnx(self, tensor: torch.Tensor, proximity: Optional[torch.Tensor] = None) -> np.ndarray:
+    def _infer_onnx(self, tensor: torch.Tensor, proximity: torch.Tensor | None = None) -> np.ndarray:
         """ONNX inference returning exact log-probabilities (softmax-invertible without distortion)."""
         input_seq = tensor.cpu().numpy().astype(np.float32)
         if proximity is not None:
@@ -77,7 +77,7 @@ class EnsembleModel:
 
 def load_onnx_model(
     onnx_path: str,
-    pytorch_fallback_path: Optional[str] = None,
+    pytorch_fallback_path: str | None = None,
     device: str = "cpu",
 ) -> EnsembleModel:
     """Load ONNX model with optional PyTorch fallback."""
@@ -182,7 +182,9 @@ def detect_and_load_models(
 
             if fname.endswith(".pth"):
                 current_fallback = pth_fallbacks.get(family)
-                if current_fallback is None or candidate_key < candidates.get(f"pth::{family}", {}).get("sort_key", (99, 99, "", "")):
+                if current_fallback is None or candidate_key < candidates.get(f"pth::{family}", {}).get(
+                    "sort_key", (99, 99, "", "")
+                ):
                     pth_fallbacks[family] = full_path
                 candidates.setdefault(f"pth::{family}", {"sort_key": candidate_key, "path": full_path})
                 continue

@@ -60,8 +60,14 @@ def main() -> None:
     parser.add_argument("--sample-npy", help="Representative .npy sequence for latency benchmarking")
     parser.add_argument("--warmup-iters", type=int, default=25, help="Warmup iterations before timing")
     parser.add_argument("--benchmark-iters", type=int, default=100, help="Timed iterations")
-    parser.add_argument("--evaluate-accuracy", action="store_true", help="Measure validation accuracy using the existing split")
-    parser.add_argument("--ensemble-latency", action="store_true", help="Treat the checkpoint as a directory of quantized models and benchmark sequential ensemble latency")
+    parser.add_argument(
+        "--evaluate-accuracy", action="store_true", help="Measure validation accuracy using the existing split"
+    )
+    parser.add_argument(
+        "--ensemble-latency",
+        action="store_true",
+        help="Treat the checkpoint as a directory of quantized models and benchmark sequential ensemble latency",
+    )
     args = parser.parse_args()
 
     sample, proximity = _load_sample(args.sample_npy)
@@ -70,13 +76,14 @@ def main() -> None:
         if not os.path.isdir(args.checkpoint):
             raise ValueError("--ensemble-latency requires --checkpoint to be a directory")
 
-
         models = []
         for entry in sorted(os.listdir(args.checkpoint)):
             if not entry.endswith(".pth"):
                 continue
             artifact_path = os.path.join(args.checkpoint, entry)
-            model, classes, num_classes, is_quantized, checkpoint = load_model_artifact(artifact_path, map_location="cpu")
+            model, classes, num_classes, is_quantized, checkpoint = load_model_artifact(
+                artifact_path, map_location="cpu"
+            )
             models.append(model)
 
         benchmark = benchmark_ensemble_latency(

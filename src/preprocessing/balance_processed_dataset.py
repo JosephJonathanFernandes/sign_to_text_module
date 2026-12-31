@@ -15,7 +15,6 @@ import shutil
 import uuid
 from dataclasses import dataclass
 
-
 ROOT_DIR = os.path.join("assets", "processed")
 TARGET_SAMPLES = 300
 WEBCAM_PREFIX = "webcam_"
@@ -94,7 +93,6 @@ def balance_class_folder(
         return ClassSummary(class_name, total, 0, 0, total, dry_run)
 
     added = 0
-    removed = 0
 
     if total < target:
         webcam_sources = [path for path in files if _is_webcam_sample(path)]

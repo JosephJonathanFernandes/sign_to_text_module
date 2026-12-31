@@ -19,7 +19,6 @@ import os
 import random
 from dataclasses import dataclass
 
-
 ROOT_DIR = os.path.join("assets", "processed_negatives")
 DEFAULT_THRESHOLD = 200
 

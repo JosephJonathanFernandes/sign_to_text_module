@@ -20,8 +20,9 @@ Usage:
 """
 
 import argparse
-import sys
 import os
+import sys
+
 from src.core.config import get_config
 from src.preprocessing.preprocess import augment_video_dataset
 from src.utils.pipeline_logger import setup_pipeline_logger
@@ -30,83 +31,70 @@ cfg = get_config()
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Run video augmentation pipeline for Dataset folder"
-    )
+    parser = argparse.ArgumentParser(description="Run video augmentation pipeline for Dataset folder")
     parser.add_argument(
         "--class",
         dest="class_name",
         required=False,
         default=None,
-        help="Class name to augment (e.g., 'old', 'young'). If not provided, runs for ALL classes."
+        help="Class name to augment (e.g., 'old', 'young'). If not provided, runs for ALL classes.",
     )
     parser.add_argument(
         "--augments",
         type=int,
         default=54,
-        help="Augmentations per video (default: 54). Covers: 3 spatial crops + multiple visual effects"
+        help="Augmentations per video (default: 54). Covers: 3 spatial crops + multiple visual effects",
     )
-    parser.add_argument(
-        "--max-videos",
-        type=int,
-        default=900,
-        help="Max videos per class in output (default: 900)"
-    )
+    parser.add_argument("--max-videos", type=int, default=900, help="Max videos per class in output (default: 900)")
     parser.add_argument(
         "--clear-output",
         action="store_true",
         default=False,
-        help="Clear output directory before augmentation (default: False)"
+        help="Clear output directory before augmentation (default: False)",
     )
     parser.add_argument(
-        "--no-clear-output",
-        action="store_false",
-        dest="clear_output",
-        help="Do NOT clear output directory"
+        "--no-clear-output", action="store_false", dest="clear_output", help="Do NOT clear output directory"
     )
-    
+
     args = parser.parse_args()
-    
+
     # Validate augments (only lower bound enforced; upper bound is clamped by pipeline)
     if args.augments < 1:
         print("Error: --augments must be >= 1")
         sys.exit(1)
-    
+
     # Get class list
     if args.class_name:
         classes = [args.class_name.strip()]
     else:
         # Get all classes from Dataset directory
         dataset_dir = cfg.paths.dataset_dir
-        classes = sorted([
-            d for d in os.listdir(dataset_dir)
-            if os.path.isdir(os.path.join(dataset_dir, d))
-        ])
+        classes = sorted([d for d in os.listdir(dataset_dir) if os.path.isdir(os.path.join(dataset_dir, d))])
         if not classes:
             print(f"Error: No classes found in {dataset_dir}")
             sys.exit(1)
-    
+
     print(f"\n{'*' * 70}")
-    print(f"Video Augmentation Pipeline")
+    print("Video Augmentation Pipeline")
     print(f"{'*' * 70}")
     print(f"Classes to process: {len(classes)} - {', '.join(classes[:5])}{'...' if len(classes) > 5 else ''}")
     print(f"Augments per video: {args.augments}")
     print(f"Max videos per class: {args.max_videos}")
     print(f"Clear output: {args.clear_output}")
     print(f"{'*' * 70}\n")
-    
+
     pipeline_log = setup_pipeline_logger("Video Augmentation")
-    
+
     failed_classes = []
-    
+
     # Process each class
     for class_idx, class_name in enumerate(classes, 1):
         print(f"\n{'#' * 70}")
         print(f"Processing Class {class_idx}/{len(classes)}: {class_name}")
         print(f"{'#' * 70}\n")
-        
+
         try:
-            stats = augment_video_dataset(
+            augment_video_dataset(
                 input_dir=cfg.paths.dataset_dir,
                 output_dir=cfg.paths.augmented_dataset_dir,
                 max_videos_per_class=args.max_videos,
@@ -121,12 +109,12 @@ def main():
         except Exception as e:
             print(f"✗ Class '{class_name}' failed: {e}")
             failed_classes.append(class_name)
-    
+
     # Summary
     print(f"\n{'=' * 70}")
     print("VIDEO AUGMENTATION SUMMARY")
     print(f"{'=' * 70}")
-    
+
     if failed_classes:
         print(f"✗ Pipeline completed with {len(failed_classes)} failure(s):")
         for cls in failed_classes:

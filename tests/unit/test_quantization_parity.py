@@ -15,6 +15,7 @@ benchmark), so tests use structured synthetic sign-like sequences.
 """
 
 import os
+
 import numpy as np
 import pytest
 import torch
@@ -52,8 +53,8 @@ def _make_structured_sequences(n: int = 20, num_frames: int = 20, feat_dim: int 
 @pytest.fixture(scope="module")
 def models_and_inputs():
     """Load both PyTorch and ONNX INT8 models with structured test sequences."""
-    from src.utils.quantization_utils import load_model_artifact
     from src.inference.onnx_ensemble import EnsembleModel, load_onnx_model
+    from src.utils.quantization_utils import load_model_artifact
 
     pt_raw, _, _, _, _ = load_model_artifact("models/model.pth", map_location="cpu")
     pt_model = EnsembleModel(pt_raw, model_type="pytorch", name="PyTorch_FP32")
@@ -86,9 +87,9 @@ class TestQuantizationParity:
                 agreements += 1
 
         rate = agreements / len(sequences)
-        assert rate >= MIN_TOP1_AGREEMENT_RATE, (
-            f"Top-1 agreement rate {rate:.2%} < {MIN_TOP1_AGREEMENT_RATE:.0%} threshold"
-        )
+        assert (
+            rate >= MIN_TOP1_AGREEMENT_RATE
+        ), f"Top-1 agreement rate {rate:.2%} < {MIN_TOP1_AGREEMENT_RATE:.0%} threshold"
 
     def test_max_prob_deviation_on_structured_inputs(self, models_and_inputs):
         """Max prob deviation between FP32 and INT8 must be < 0.05 on structured seqs."""
@@ -104,14 +105,10 @@ class TestQuantizationParity:
             prox_np = np.zeros((1, seq.shape[0]), dtype=np.float32)
 
             pt_prob = _softmax(np.array(pt_model.infer(seq_pt, proximity=None)))
-            int8_prob = _softmax(
-                session.run(None, {"input_seq": seq_np, "proximity": prox_np})[0][0]
-            )
+            int8_prob = _softmax(session.run(None, {"input_seq": seq_np, "proximity": prox_np})[0][0])
             max_dev = max(max_dev, float(np.max(np.abs(pt_prob - int8_prob))))
 
-        assert max_dev < MAX_PROB_DEVIATION, (
-            f"Max prob deviation {max_dev:.4f} exceeds {MAX_PROB_DEVIATION} threshold"
-        )
+        assert max_dev < MAX_PROB_DEVIATION, f"Max prob deviation {max_dev:.4f} exceeds {MAX_PROB_DEVIATION} threshold"
 
     def test_int8_model_is_smaller_than_fp32(self):
         """INT8 model must be significantly smaller than FP32 (≥ 60% compression)."""
@@ -124,12 +121,10 @@ class TestQuantizationParity:
         )
 
     def test_int8_model_file_exists(self):
-        assert os.path.exists("models/model_int8.onnx"), \
-            "model_int8.onnx not found — run quantization export first"
+        assert os.path.exists("models/model_int8.onnx"), "model_int8.onnx not found — run quantization export first"
 
     def test_fp32_model_file_exists(self):
-        assert os.path.exists("models/model.onnx"), \
-            "model.onnx not found"
+        assert os.path.exists("models/model.onnx"), "model.onnx not found"
 
     def test_both_models_produce_301_class_output(self, models_and_inputs):
         """Both models must output logits for exactly 301 classes (300 signs + clean)."""

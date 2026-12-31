@@ -15,6 +15,7 @@ Configuration is read entirely from data/emergency_config.json.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -31,6 +32,7 @@ logger = logging.getLogger("sign_to_text.emergency")
 # NotificationEvent — unified payload consumed by every notifier
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 @dataclass(frozen=True)
 class NotificationEvent:
     """
@@ -40,11 +42,13 @@ class NotificationEvent:
     adding fields (session_id, severity, location) in future never requires
     changing notifier method signatures — just add the field here.
     """
-    word: str                   # uppercase display name e.g. "HELP"
-    confidence: float           # smoothed confidence from temporal post-processor
-    timestamp_ms: int           # unix milliseconds
-    session_id: str = ""        # WebSocket session UUID (for multi-user tracing)
-    severity: str = "urgent"    # reserved for future severity tiers
+
+    word: str  # uppercase display name e.g. "HELP"
+    confidence: float  # smoothed confidence from temporal post-processor
+    timestamp_ms: int  # unix milliseconds
+    session_id: str = ""  # WebSocket session UUID (for multi-user tracing)
+    severity: str = "urgent"  # reserved for future severity tiers
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Config loader
@@ -77,6 +81,7 @@ def load_emergency_config() -> dict:
 # Abstract base
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 class BaseNotifier(ABC):
     """Interface all notifiers must implement."""
 
@@ -91,6 +96,7 @@ class BaseNotifier(ABC):
 # ─────────────────────────────────────────────────────────────────────────────
 # NtfyNotifier — push to ntfy.sh (or self-hosted ntfy)
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 class NtfyNotifier(BaseNotifier):
     """
@@ -111,6 +117,7 @@ class NtfyNotifier(BaseNotifier):
     async def send(self, event: NotificationEvent) -> bool:
         try:
             import httpx
+
             async with httpx.AsyncClient(timeout=5.0) as client:
                 resp = await client.post(
                     f"{self.base_url}/{self.topic}",
@@ -135,6 +142,7 @@ class NtfyNotifier(BaseNotifier):
 # TelegramNotifier — Telegram Bot API
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 class TelegramNotifier(BaseNotifier):
     """
     Sends a message via a Telegram Bot.
@@ -155,13 +163,17 @@ class TelegramNotifier(BaseNotifier):
             return False
         try:
             import httpx
+
             url = f"https://api.telegram.org/bot{self.bot_token}/sendMessage"
             async with httpx.AsyncClient(timeout=5.0) as client:
-                resp = await client.post(url, json={
-                    "chat_id": self.chat_id,
-                    "text": f"\U0001f6a8 *Emergency detected*: {event.word}\nConfidence: {event.confidence:.0%}",
-                    "parse_mode": "Markdown",
-                })
+                resp = await client.post(
+                    url,
+                    json={
+                        "chat_id": self.chat_id,
+                        "text": f"\U0001f6a8 *Emergency detected*: {event.word}\nConfidence: {event.confidence:.0%}",
+                        "parse_mode": "Markdown",
+                    },
+                )
             logger.info(f"[TelegramNotifier] Sent alert for '{event.word}' \u2014 status {resp.status_code}")
             return resp.status_code < 300
         except Exception as exc:
@@ -172,6 +184,7 @@ class TelegramNotifier(BaseNotifier):
 # ─────────────────────────────────────────────────────────────────────────────
 # LocalNotifier — file log (always works, no internet required)
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 class LocalNotifier(BaseNotifier):
     """
@@ -188,6 +201,7 @@ class LocalNotifier(BaseNotifier):
     async def send(self, event: NotificationEvent) -> bool:
         try:
             from datetime import datetime
+
             entry = (
                 f"[{datetime.now().isoformat()}] "
                 f"EMERGENCY: {event.word} | "
@@ -206,6 +220,7 @@ class LocalNotifier(BaseNotifier):
 # ─────────────────────────────────────────────────────────────────────────────
 # EmergencyConfig — stateless, loaded once at startup, shared across sessions
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 class EmergencyConfig:
     """
@@ -232,7 +247,7 @@ class EmergencyConfig:
         self._severity_map: dict[str, str] = severity_map or {}
 
     @classmethod
-    def from_config(cls, config: Optional[dict] = None) -> "EmergencyConfig":
+    def from_config(cls, config: dict | None = None) -> EmergencyConfig:
         """Build from emergency_config.json. Call once at startup."""
         cfg = config or load_emergency_config()
         ecfg = cfg.get("emergency", {})
@@ -253,20 +268,24 @@ class EmergencyConfig:
         # NtfyNotifier
         ntfy_cfg = ncfg.get("ntfy", {})
         if ntfy_cfg.get("enabled", False):
-            notifiers.append(NtfyNotifier(
-                topic=ntfy_cfg.get("topic", "isl-emergency-demo"),
-                base_url=ntfy_cfg.get("base_url", "https://ntfy.sh"),
-                priority=ntfy_cfg.get("priority", "urgent"),
-                tags=ntfy_cfg.get("tags", "rotating_light"),
-            ))
+            notifiers.append(
+                NtfyNotifier(
+                    topic=ntfy_cfg.get("topic", "isl-emergency-demo"),
+                    base_url=ntfy_cfg.get("base_url", "https://ntfy.sh"),
+                    priority=ntfy_cfg.get("priority", "urgent"),
+                    tags=ntfy_cfg.get("tags", "rotating_light"),
+                )
+            )
 
         # TelegramNotifier
         tg_cfg = ncfg.get("telegram", {})
         if tg_cfg.get("enabled", False):
-            notifiers.append(TelegramNotifier(
-                bot_token=os.getenv("TELEGRAM_BOT_TOKEN", tg_cfg.get("bot_token", "")),
-                chat_id=os.getenv("TELEGRAM_CHAT_ID", tg_cfg.get("chat_id", "")),
-            ))
+            notifiers.append(
+                TelegramNotifier(
+                    bot_token=os.getenv("TELEGRAM_BOT_TOKEN", tg_cfg.get("bot_token", "")),
+                    chat_id=os.getenv("TELEGRAM_CHAT_ID", tg_cfg.get("chat_id", "")),
+                )
+            )
 
         logger.info(
             f"[EmergencyConfig] Loaded {len(words)} emergency words, "
@@ -287,6 +306,7 @@ class EmergencyConfig:
 # ─────────────────────────────────────────────────────────────────────────────
 # EmergencySessionState — per-session, owns edge-detection and cooldown state
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 class EmergencySessionState:
     """
@@ -322,16 +342,16 @@ class EmergencySessionState:
     def __init__(self, config: EmergencyConfig, session_id: str = ""):
         self._config = config
         self._session_id = session_id
-        self._previous_word: Optional[str] = None
+        self._previous_word: str | None = None
         self._last_alert: dict[str, float] = {}
         # Tracked task set prevents 'Task exception was never retrieved' warnings
-        self._background_tasks: Set["asyncio.Task"] = set()
+        self._background_tasks: set[asyncio.Task] = set()
 
     def _is_cooldown_active(self, word: str) -> bool:
         last = self._last_alert.get(word.lower(), 0.0)
         return (time.time() - last) < self._config.cooldown_seconds
 
-    def check(self, word: Optional[str], confidence: float) -> Optional[dict]:
+    def check(self, word: str | None, confidence: float) -> dict | None:
         """
         Synchronous edge-detection check. Call on every temporally-smoothed
         prediction (word may be None when confidence < threshold).
@@ -363,8 +383,7 @@ class EmergencySessionState:
         self._last_alert[word.lower()] = time.time()
         severity = self._config.get_severity(word)
         logger.info(
-            f"[EmergencySessionState] Rising edge detected: '{word}' "
-            f"({confidence:.0%}) severity={severity}"
+            f"[EmergencySessionState] Rising edge detected: '{word}' " f"({confidence:.0%}) severity={severity}"
         )
 
         return {
@@ -388,21 +407,21 @@ class EmergencySessionState:
             session.emergency.dispatch_as_task(word, conf)
         """
         import asyncio
+
         task = asyncio.create_task(self._dispatch(word, confidence))
         self._background_tasks.add(task)
         task.add_done_callback(self._on_task_done)
 
-    def _on_task_done(self, task: "asyncio.Task") -> None:
+    def _on_task_done(self, task: asyncio.Task) -> None:
         """Callback: remove task from set and log any unexpected exception."""
         self._background_tasks.discard(task)
         if not task.cancelled() and task.exception() is not None:
-            logger.error(
-                f"[EmergencySessionState] Notification task raised: {task.exception()}"
-            )
+            logger.error(f"[EmergencySessionState] Notification task raised: {task.exception()}")
 
     async def _dispatch(self, word: str, confidence: float) -> None:
         """Internal coroutine that fans out to all notifiers with a unified event."""
         import asyncio
+
         event = NotificationEvent(
             word=word.upper(),
             confidence=round(float(confidence), 4),

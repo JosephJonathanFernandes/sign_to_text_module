@@ -10,7 +10,7 @@ Runs augmentation, merge, and cleanup in sequence:
 Usage:
     python augment_pipeline.py --class old
     python augment_pipeline.py --class old --augment-iterations 4 --merge-iterations 4
-    
+
 This will run:
     - Augmentation: 4 times
     - Merge: 10 modes × 4 iterations = 40 times total
@@ -18,10 +18,11 @@ This will run:
 """
 
 import argparse
+import os
 import subprocess
 import sys
 import time
-import os
+
 from src.core.config import get_config
 
 cfg = get_config()
@@ -34,10 +35,10 @@ def run_command(cmd, step_name, iteration=None):
     print(f"Running: {step_name}{iter_suffix}")
     print(f"Command: {' '.join(cmd)}")
     print(f"{'=' * 70}\n")
-    
+
     start_time = time.time()
     try:
-        result = subprocess.run(cmd, check=True)
+        subprocess.run(cmd, check=True)
         elapsed = time.time() - start_time
         print(f"\n✓ {step_name}{iter_suffix} completed successfully in {elapsed:.1f}s")
         return True
@@ -49,74 +50,52 @@ def run_command(cmd, step_name, iteration=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Run augmentation pipeline: augment → merge → cleanup"
-    )
+    parser = argparse.ArgumentParser(description="Run augmentation pipeline: augment → merge → cleanup")
     parser.add_argument(
         "--class",
         dest="class_name",
         required=False,
         default=None,
-        help="Class name to augment (e.g., 'old', 'young'). If not provided, runs for ALL classes."
+        help="Class name to augment (e.g., 'old', 'young'). If not provided, runs for ALL classes.",
     )
     parser.add_argument(
-        "--augment-iterations",
-        type=int,
-        default=2,
-        help="Number of times to run augmentation (default: 2)"
+        "--augment-iterations", type=int, default=2, help="Number of times to run augmentation (default: 2)"
     )
-    parser.add_argument(
-        "--merge-iterations",
-        type=int,
-        default=1,
-        help="Number of times to run merge (default: 1)"
-    )
-    parser.add_argument(
-        "--augment-n",
-        type=int,
-        default=4,
-        help="Number of augmentations per iteration (default: 4)"
-    )
-    parser.add_argument(
-        "--skip-cleanup",
-        action="store_true",
-        help="Skip cleanup step"
-    )
-    
+    parser.add_argument("--merge-iterations", type=int, default=1, help="Number of times to run merge (default: 1)")
+    parser.add_argument("--augment-n", type=int, default=4, help="Number of augmentations per iteration (default: 4)")
+    parser.add_argument("--skip-cleanup", action="store_true", help="Skip cleanup step")
+
     args = parser.parse_args()
-    
+
     # Get class list
     if args.class_name:
         classes = [args.class_name.strip()]
     else:
         # Get all classes from processed directory
         processed_dir = cfg.paths.processed_dir
-        classes = sorted([
-            d for d in os.listdir(processed_dir)
-            if os.path.isdir(os.path.join(processed_dir, d))
-        ])
+        classes = sorted([d for d in os.listdir(processed_dir) if os.path.isdir(os.path.join(processed_dir, d))])
         if not classes:
             print(f"Error: No classes found in {processed_dir}")
             sys.exit(1)
-    
+
     print(f"\n{'*' * 70}")
-    print(f"Augmentation Pipeline")
+    print("Augmentation Pipeline")
     print(f"{'*' * 70}")
     print(f"Classes to process: {len(classes)} - {', '.join(classes[:5])}{'...' if len(classes) > 5 else ''}")
     print(f"Augment iterations: {args.augment_iterations}")
     print(f"Merge iterations: {args.merge_iterations}")
     print(f"Augment N: {args.augment_n}")
     print(f"{'*' * 70}\n")
-    
+
     failed_steps = []
     total_classes = len(classes)
-    
+
     # Process each class
     for class_idx, class_name in enumerate(classes, 1):
         print(f"\n{'#' * 70}")
         print(f"Processing Class {class_idx}/{total_classes}: {class_name}")
         print(f"{'#' * 70}\n")
-        
+
         # Phase 1: Augmentation
         print(f"\n### Phase 1: Augmentation ({args.augment_iterations} iterations) ###")
         for i in range(1, args.augment_iterations + 1):
@@ -129,11 +108,11 @@ def main():
                 "--augment-landmarks-cls",
                 class_name,
                 "--augment-landmarks-n",
-                str(args.augment_n)
+                str(args.augment_n),
             ]
             if not run_command(cmd, f"[{class_name}] Augmentation", iteration=i):
                 failed_steps.append(f"{class_name}: Augmentation iteration {i}")
-        
+
         # Phase 2: Merge (all configured types)
         merge_modes = [
             "splice",
@@ -165,14 +144,14 @@ def main():
                     "--mode",
                     mode,
                     "--class",
-                    class_name
+                    class_name,
                 ]
                 if not run_command(cmd, f"[{class_name}] Merge ({mode})", iteration=i):
                     failed_steps.append(f"{class_name}: Merge {mode} iteration {i}")
-        
+
         # Phase 3: Cleanup (per class)
         if not args.skip_cleanup:
-            print(f"\n### Phase 3: Cleanup ###")
+            print("\n### Phase 3: Cleanup ###")
             cmd = [
                 sys.executable,
                 "-m",
@@ -180,18 +159,18 @@ def main():
                 "--root",
                 cfg.paths.processed_dir,
                 "--class",
-                class_name
+                class_name,
             ]
             if not run_command(cmd, f"[{class_name}] Cleanup"):
                 failed_steps.append(f"{class_name}: Cleanup")
         else:
-            print(f"\n### Phase 3: Cleanup (skipped) ###")
-    
+            print("\n### Phase 3: Cleanup (skipped) ###")
+
     # Summary
     print(f"\n{'=' * 70}")
     print("PIPELINE SUMMARY")
     print(f"{'=' * 70}")
-    
+
     if failed_steps:
         print(f"✗ Pipeline completed with {len(failed_steps)} failure(s):")
         for step in failed_steps:

@@ -27,6 +27,7 @@ NUM_FRAMES = 20
 # Helpers
 # ─────────────────────────────────────────────────────────
 
+
 def _make_landmark_frame(n_features: int = INPUT_DIM, type_: str = "landmarks") -> dict:
     """Build a raw LandmarkFrame dict payload."""
     return {
@@ -54,21 +55,25 @@ def _make_predict_request(
 # LandmarkFrame schema
 # ─────────────────────────────────────────────────────────
 
+
 class TestLandmarkFrameSchema:
     def test_valid_506d_features_parses(self):
         from api.schemas import LandmarkFrame
+
         frame = LandmarkFrame(**_make_landmark_frame(INPUT_DIM))
         assert len(frame.features) == INPUT_DIM
 
     def test_type_must_be_landmarks(self):
         """'type' field is a plain string — any value is accepted at schema level."""
         from api.schemas import LandmarkFrame
+
         frame = LandmarkFrame(**_make_landmark_frame(INPUT_DIM, type_="landmarks"))
         assert frame.type == "landmarks"
 
     def test_null_features_is_allowed(self):
         """features is Optional — None is valid (e.g. no-hand-detected frame)."""
         from api.schemas import LandmarkFrame
+
         payload = _make_landmark_frame(INPUT_DIM)
         payload["features"] = None
         frame = LandmarkFrame(**payload)
@@ -81,6 +86,7 @@ class TestLandmarkFrameSchema:
         a wrong-dim payload by inspecting len(features).
         """
         from api.schemas import LandmarkFrame
+
         frame = LandmarkFrame(**_make_landmark_frame(42))
         # App-layer guard would reject this:
         assert len(frame.features) != INPUT_DIM
@@ -89,6 +95,7 @@ class TestLandmarkFrameSchema:
         """feature_dimension in the schema must match config input_sequence_dim."""
         from api.schemas import LandmarkFrame
         from src.core.config import get_config
+
         cfg = get_config()
         frame = LandmarkFrame(**_make_landmark_frame())
         assert frame.feature_dimension == cfg.frame_features.input_sequence_dim
@@ -96,6 +103,7 @@ class TestLandmarkFrameSchema:
     def test_sequence_length_field_matches_config(self):
         from api.schemas import LandmarkFrame
         from src.core.config import get_config
+
         cfg = get_config()
         frame = LandmarkFrame(**_make_landmark_frame())
         assert frame.sequence_length == cfg.preprocessing.num_frames
@@ -103,12 +111,14 @@ class TestLandmarkFrameSchema:
     def test_empty_features_accepted_by_schema(self):
         """Empty list is valid at schema level (app layer enforces non-empty)."""
         from api.schemas import LandmarkFrame
+
         payload = _make_landmark_frame(0)
         frame = LandmarkFrame(**payload)
         assert frame.features == []
 
     def test_timestamp_is_optional(self):
         from api.schemas import LandmarkFrame
+
         payload = _make_landmark_frame()
         del payload["timestamp"]
         frame = LandmarkFrame(**payload)
@@ -119,9 +129,11 @@ class TestLandmarkFrameSchema:
 # PredictRequest schema
 # ─────────────────────────────────────────────────────────
 
+
 class TestPredictRequestSchema:
     def test_valid_20x506_passes(self):
         from api.schemas import PredictRequest
+
         req = PredictRequest(**_make_predict_request(NUM_FRAMES, INPUT_DIM))
         assert len(req.sequence) == NUM_FRAMES
         assert len(req.sequence[0]) == INPUT_DIM
@@ -129,27 +141,32 @@ class TestPredictRequestSchema:
     def test_wrong_frame_count_detected_at_app_layer(self):
         """Schema accepts any list length; app layer validates shape."""
         from api.schemas import PredictRequest
+
         req = PredictRequest(**_make_predict_request(5, INPUT_DIM))  # 5 frames, not 20
         assert len(req.sequence) != NUM_FRAMES
 
     def test_wrong_feature_dim_detected_at_app_layer(self):
         from api.schemas import PredictRequest
+
         req = PredictRequest(**_make_predict_request(NUM_FRAMES, 128))  # wrong feat dim
         assert len(req.sequence[0]) != INPUT_DIM
 
     def test_empty_sequence_accepted_by_schema(self):
         from api.schemas import PredictRequest
+
         req = PredictRequest(schema_version="1.0", sequence=[])
         assert req.sequence == []
 
     def test_schema_version_default(self):
         from api.schemas import PredictRequest
+
         req = PredictRequest(**_make_predict_request())
         assert req.schema_version == "1.0"
 
     def test_numpy_to_list_roundtrip(self):
         """Validate that converting a numpy array to list works for API payloads."""
         from api.schemas import PredictRequest
+
         rng = np.random.default_rng(42)
         seq_np = rng.standard_normal((NUM_FRAMES, INPUT_DIM)).astype(np.float32)
         payload = {"schema_version": "1.0", "sequence": seq_np.tolist()}
@@ -161,6 +178,7 @@ class TestPredictRequestSchema:
 # ─────────────────────────────────────────────────────────
 # Config-driven dimension contract
 # ─────────────────────────────────────────────────────────
+
 
 class TestDimensionContract:
     def test_config_input_dim_is_506(self, config):

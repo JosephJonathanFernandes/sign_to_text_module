@@ -16,8 +16,8 @@ entrypoint.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import csv
+import hashlib
 import json
 import math
 import os
@@ -39,12 +39,15 @@ except Exception:  # pragma: no cover - torch is expected but optional
 
 try:
     from src.training.model import SignLanguageGRU
-except Exception as e:  # pragma: no cover
+except Exception:  # pragma: no cover
     import sys
+
     print("=" * 80, file=sys.stderr)
     print("[WARNING] Failed to import SignLanguageGRU from src.training.model!", file=sys.stderr)
     print("          You are probably not running this script as a module from the root directory.", file=sys.stderr)
-    print("          The script will fall back to basic statistical features instead of deep embeddings.", file=sys.stderr)
+    print(
+        "          The script will fall back to basic statistical features instead of deep embeddings.", file=sys.stderr
+    )
     print("          To fix this, run: python -m src.preprocessing.quality_filter_hybrid", file=sys.stderr)
     print("=" * 80, file=sys.stderr)
     SignLanguageGRU = None
@@ -160,6 +163,7 @@ class ClassSummary:
 
 class EmbeddingExtractor:
     """Legacy extraction wrapper."""
+
     def __init__(self, checkpoint_path: str | None = None, batch_size: int = DEFAULT_EMBEDDING_BATCH_SIZE):
         self.batch_size = max(1, int(batch_size))
         self.checkpoint_path = checkpoint_path
@@ -286,9 +290,7 @@ def _list_class_dirs(root_dir: str) -> list[str]:
     if not os.path.isdir(root_dir):
         raise FileNotFoundError(f"Root directory not found: {os.path.abspath(root_dir)}")
     return sorted(
-        os.path.join(root_dir, entry)
-        for entry in os.listdir(root_dir)
-        if os.path.isdir(os.path.join(root_dir, entry))
+        os.path.join(root_dir, entry) for entry in os.listdir(root_dir) if os.path.isdir(os.path.join(root_dir, entry))
     )
 
 
@@ -345,7 +347,9 @@ def _load_sequence(path: str) -> np.ndarray:
 
 def _split_features(seq: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     base = seq[:, :FRAME_FEAT_DIM]
-    vel = seq[:, VEL_OFFSET:VEL_OFFSET + FRAME_FEAT_DIM] if seq.shape[1] >= FRAME_FEAT_DIM * 2 else np.zeros_like(base)
+    vel = (
+        seq[:, VEL_OFFSET : VEL_OFFSET + FRAME_FEAT_DIM] if seq.shape[1] >= FRAME_FEAT_DIM * 2 else np.zeros_like(base)
+    )
     return base, vel
 
 
@@ -357,9 +361,9 @@ def _compute_metrics(seq: np.ndarray) -> dict[str, float]:
     base, vel = _split_features(seq)
 
     raw = base[:, :RAW_FRAME_FEAT_DIM]
-    rel = base[:, RAW_FRAME_FEAT_DIM:RAW_FRAME_FEAT_DIM + REL_DIM]
+    rel = base[:, RAW_FRAME_FEAT_DIM : RAW_FRAME_FEAT_DIM + REL_DIM]
     raw_left = raw[:, :LEFT_RAW_DIM]
-    raw_right = raw[:, LEFT_RAW_DIM:LEFT_RAW_DIM + RIGHT_RAW_DIM]
+    raw_right = raw[:, LEFT_RAW_DIM : LEFT_RAW_DIM + RIGHT_RAW_DIM]
 
     raw_frame_norm = _frame_norms(raw)
     rel_frame_norm = _frame_norms(rel)
@@ -416,13 +420,7 @@ def _score_quality(metrics: dict[str, float], class_stats: dict[str, tuple[float
     motion_score = _robust_similarity(metrics["motion_energy"], motion_med, motion_mad)
     smooth_score = _robust_similarity(metrics["jerk"], jerk_med, jerk_mad)
 
-    score = (
-        0.35 * coverage
-        + 0.10 * presence
-        + 0.20 * signal_score
-        + 0.20 * motion_score
-        + 0.15 * smooth_score
-    )
+    score = 0.35 * coverage + 0.10 * presence + 0.20 * signal_score + 0.20 * motion_score + 0.15 * smooth_score
     return float(np.clip(score, 0.0, 1.0))
 
 
@@ -569,7 +567,7 @@ def _load_embedding_cache(cache_root: str, class_name: str, cache_key: str) -> d
         return None
 
     try:
-        with open(json_path, "r", encoding="utf-8") as f:
+        with open(json_path, encoding="utf-8") as f:
             metadata = json.load(f)
         if _stale_cache(metadata, cache_key):
             try:
@@ -646,7 +644,11 @@ def _safe_similarity_matrix(embeddings: np.ndarray) -> np.ndarray:
     if embeddings.size == 0:
         return np.zeros((0, 0), dtype=np.float32)
     if embeddings.ndim != 2 or embeddings.shape[0] < 2:
-        return np.eye(embeddings.shape[0], dtype=np.float32) if embeddings.ndim == 2 and embeddings.shape[0] == 1 else np.zeros((0, 0), dtype=np.float32)
+        return (
+            np.eye(embeddings.shape[0], dtype=np.float32)
+            if embeddings.ndim == 2 and embeddings.shape[0] == 1
+            else np.zeros((0, 0), dtype=np.float32)
+        )
     sim = embeddings @ embeddings.T
     sim = np.nan_to_num(sim, nan=0.0, posinf=1.0, neginf=-1.0)
     return np.clip(sim, -1.0, 1.0)
@@ -723,7 +725,7 @@ def _fallback_embeddings(sequences: np.ndarray) -> np.ndarray:
 
     base = seq[:, :, :FRAME_FEAT_DIM]
     raw = base[:, :, :RAW_FRAME_FEAT_DIM]
-    rel = base[:, :, RAW_FRAME_FEAT_DIM:RAW_FRAME_FEAT_DIM + REL_DIM]
+    rel = base[:, :, RAW_FRAME_FEAT_DIM : RAW_FRAME_FEAT_DIM + REL_DIM]
     vel = np.zeros_like(base)
     vel[:, 1:] = base[:, 1:] - base[:, :-1]
     acc = np.zeros_like(vel)
@@ -753,11 +755,14 @@ def _fallback_embeddings(sequences: np.ndarray) -> np.ndarray:
     features.extend(_motion_stats(vel))
     features.extend(_motion_stats(acc))
 
-    first_last = np.concatenate([
-        base[:, 0, :],
-        base[:, -1, :],
-        base[:, -1, :] - base[:, 0, :],
-    ], axis=1)
+    first_last = np.concatenate(
+        [
+            base[:, 0, :],
+            base[:, -1, :],
+            base[:, -1, :] - base[:, 0, :],
+        ],
+        axis=1,
+    )
     center = base.mean(axis=1)
     spread = np.concatenate([np.ptp(raw, axis=1), np.ptp(rel, axis=1)], axis=1)
     temporal_half = base[:, base.shape[1] // 2, :] - base[:, 0, :]
@@ -923,9 +928,8 @@ def _select_hybrid_subset(
             return False
         # Compute scores only for eligible candidates (incremental optimization).
         eligible_scores = np.full(shortlist_size, -np.inf, dtype=np.float32)
-        eligible_scores[eligible] = (
-            np.power(qualities[eligible], quality_power)
-            * (1.0 - novelty_weight + novelty_weight * np.clip(1.0 - max_sim_to_selected[eligible], 0.0, 1.0))
+        eligible_scores[eligible] = np.power(qualities[eligible], quality_power) * (
+            1.0 - novelty_weight + novelty_weight * np.clip(1.0 - max_sim_to_selected[eligible], 0.0, 1.0)
         )
         chosen = int(np.argmax(eligible_scores))
         if chosen < 0 or not np.isfinite(eligible_scores[chosen]):
@@ -997,7 +1001,11 @@ def _select_hybrid_subset(
                 final_scores[idx] = float(qualities[idx])
                 nearest_similarities[idx] = float(max_sim_to_selected[idx])
 
-    selected_embeddings = embeddings[np.asarray(selected_indices, dtype=np.int64)] if selected_indices else np.zeros((0, embeddings.shape[1] if embeddings.ndim == 2 else 0), dtype=np.float32)
+    selected_embeddings = (
+        embeddings[np.asarray(selected_indices, dtype=np.int64)]
+        if selected_indices
+        else np.zeros((0, embeddings.shape[1] if embeddings.ndim == 2 else 0), dtype=np.float32)
+    )
     selected_records: list[SelectedSampleRecord] = []
     effective_threshold = float(min(final_scores[selected_indices])) if selected_indices else 0.0
 
@@ -1114,12 +1122,23 @@ def filter_quality_class_folder(
             collapse_overcompression=False,
             collapse_reason="none",
         )
-        return summary, [], {"rows": [], "embeddings": np.zeros((0, 0), dtype=np.float32), "pca_coords": np.zeros((0, 0), dtype=np.float32), "paths": []}
+        return (
+            summary,
+            [],
+            {
+                "rows": [],
+                "embeddings": np.zeros((0, 0), dtype=np.float32),
+                "pca_coords": np.zeros((0, 0), dtype=np.float32),
+                "paths": [],
+            },
+        )
 
     if min_score > 0.0:
         candidates = [candidate for candidate in candidates if candidate.quality_score >= min_score] or candidates
 
-    qualities = [candidate.quality_score for candidate in sorted(candidates, key=lambda item: item.quality_score, reverse=True)]
+    qualities = [
+        candidate.quality_score for candidate in sorted(candidates, key=lambda item: item.quality_score, reverse=True)
+    ]
     curve_budget, curve_threshold = _estimate_keep_from_curve(qualities, quality_coverage)
     if not auto_keep:
         budget = max(0, min(keep_limit, len(candidates)))
@@ -1131,7 +1150,9 @@ def filter_quality_class_folder(
         try:
             min_class_samples = int(min_class_samples)
             if min_class_samples > 0 and budget < min_class_samples:
-                print(f"    [INFO] Raising budget for class '{class_name}' from {budget} to min_class_samples={min_class_samples} to protect rare classes")
+                print(
+                    f"    [INFO] Raising budget for class '{class_name}' from {budget} to min_class_samples={min_class_samples} to protect rare classes"
+                )
             budget = max(budget, min_class_samples)
         except Exception:
             pass
@@ -1142,10 +1163,14 @@ def filter_quality_class_folder(
             max_keep_per_class = int(max_keep_per_class)
             # If the cap conflicts with the minimum, honor the minimum and adjust the cap upward
             if min_class_samples is not None and max_keep_per_class < min_class_samples:
-                print(f"    [WARN] --max-keep-per-class={max_keep_per_class} is less than --min-class-samples={min_class_samples}; raising cap to honor minimum")
+                print(
+                    f"    [WARN] --max-keep-per-class={max_keep_per_class} is less than --min-class-samples={min_class_samples}; raising cap to honor minimum"
+                )
                 max_keep_per_class = min_class_samples
             if budget > max_keep_per_class:
-                print(f"    [INFO] Capping budget for class '{class_name}' from {budget} to {max_keep_per_class} to respect --max-keep-per-class")
+                print(
+                    f"    [INFO] Capping budget for class '{class_name}' from {budget} to {max_keep_per_class} to respect --max-keep-per-class"
+                )
             budget = min(budget, max_keep_per_class)
         except Exception:
             pass
@@ -1172,7 +1197,9 @@ def filter_quality_class_folder(
         if len(shortlisted) == 0:
             embeddings = np.zeros((0, 0), dtype=np.float32)
         else:
-            embeddings = embedder.encode(np.stack([candidate.sequence for candidate in shortlisted], axis=0).astype(np.float32))
+            embeddings = embedder.encode(
+                np.stack([candidate.sequence for candidate in shortlisted], axis=0).astype(np.float32)
+            )
         if embedding_cache and embeddings.size > 0:
             _save_embedding_cache(
                 cache_dir=cache_dir,
@@ -1206,7 +1233,11 @@ def filter_quality_class_folder(
         record.embedding_cache_key = cache_key
 
     selected_indices = analytics.get("selected_indices", [])
-    pca_coords = _pca_coordinates(embeddings, dims=viz_pca_dims) if export_viz_data and viz_pca_dims > 0 and embeddings.size > 0 else None
+    pca_coords = (
+        _pca_coordinates(embeddings, dims=viz_pca_dims)
+        if export_viz_data and viz_pca_dims > 0 and embeddings.size > 0
+        else None
+    )
     viz_rows: list[dict[str, Any]] = []
     if export_viz_data:
         selected_index_set = set(selected_indices)
@@ -1231,7 +1262,8 @@ def filter_quality_class_folder(
 
     selected_paths = {record.path for record in selected_records}
     delete_set = {
-        candidate.path for candidate in candidates 
+        candidate.path
+        for candidate in candidates
         if candidate.path not in selected_paths and not _is_pure_webcam_sample(candidate.path)
     }
     delete_set.update(p for p in unreadable_paths if not _is_pure_webcam_sample(p))
@@ -1262,7 +1294,11 @@ def filter_quality_class_folder(
 
     # --- Removal breakdown ---
     # removed_by_quality: candidates below quality threshold or min_score filter
-    removed_by_quality = total - len(candidates) + sum(1 for c in candidates if c.quality_score < curve_threshold) if curve_threshold else 0
+    removed_by_quality = (
+        total - len(candidates) + sum(1 for c in candidates if c.quality_score < curve_threshold)
+        if curve_threshold
+        else 0
+    )
     # removed_by_duplicate: duplicates suppressed during selection
     removed_by_duplicate = int(analytics.get("duplicates_removed", 0))
     # removed_by_novelty: remaining deletions = total - kept - quality_removed - duplicate_removed
@@ -1340,7 +1376,9 @@ def filter_quality_class_folder(
 
     viz_bundle = {
         "rows": viz_rows,
-        "embeddings": np.asarray(embeddings, dtype=np.float32) if export_viz_data else np.zeros((0, 0), dtype=np.float32),
+        "embeddings": (
+            np.asarray(embeddings, dtype=np.float32) if export_viz_data else np.zeros((0, 0), dtype=np.float32)
+        ),
         "pca_coords": pca_coords if pca_coords is not None else np.zeros((0, 0), dtype=np.float32),
         "paths": [candidate.path for candidate in shortlisted] if export_viz_data else [],
         "class_name": class_name,
@@ -1409,7 +1447,9 @@ def filter_quality_processed(
                 except Exception:
                     pass
             if keep_limit > per_class_cap:
-                print(f"[INFO] Adjusting --keep-per-class from {keep_limit} to {per_class_cap} to respect --max-total-kept={max_total_kept}")
+                print(
+                    f"[INFO] Adjusting --keep-per-class from {keep_limit} to {per_class_cap} to respect --max-total-kept={max_total_kept}"
+                )
             keep_limit = min(keep_limit, per_class_cap)
         except Exception:
             pass
@@ -1418,10 +1458,14 @@ def filter_quality_processed(
     if max_keep_per_class is not None:
         try:
             if min_class_samples is not None and int(max_keep_per_class) < int(min_class_samples):
-                print(f"[WARN] --max-keep-per-class={max_keep_per_class} is less than --min-class-samples={min_class_samples}; raising cap to honor minimum")
+                print(
+                    f"[WARN] --max-keep-per-class={max_keep_per_class} is less than --min-class-samples={min_class_samples}; raising cap to honor minimum"
+                )
                 max_keep_per_class = int(min_class_samples)
             if keep_limit > int(max_keep_per_class):
-                print(f"[INFO] Enforcing --max-keep-per-class={max_keep_per_class}; reducing keep-per-class from {keep_limit} to {max_keep_per_class}")
+                print(
+                    f"[INFO] Enforcing --max-keep-per-class={max_keep_per_class}; reducing keep-per-class from {keep_limit} to {max_keep_per_class}"
+                )
             keep_limit = min(keep_limit, int(max_keep_per_class))
         except Exception:
             pass
@@ -1429,9 +1473,7 @@ def filter_quality_processed(
     if class_only:
         class_token = _normalize_class_token(class_only)
         class_dirs = [
-            directory
-            for directory in class_dirs
-            if _normalize_class_token(os.path.basename(directory)) == class_token
+            directory for directory in class_dirs if _normalize_class_token(os.path.basename(directory)) == class_token
         ]
         if not class_dirs:
             available = ", ".join(os.path.basename(directory) for directory in _list_class_dirs(root_dir))
@@ -1504,7 +1546,7 @@ def filter_quality_processed(
         except Exception as exc:
             class_name = os.path.basename(class_dir)
             print(f"[{class_name}] SKIPPED due to error: {exc}")
-            print(f"    Continuing pipeline with remaining classes...")
+            print("    Continuing pipeline with remaining classes...")
 
     print("-" * 100)
     print(f"TOTAL: total={grand_total} adaptive_budget={grand_budget} kept={grand_kept} deleted={grand_deleted}")
@@ -1516,8 +1558,15 @@ def filter_quality_processed(
     health_sorted = sorted(summaries, key=lambda s: s.health_score, reverse=True)
     class_rankings = {
         "most_redundant": [
-            {"class_name": item.class_name, "redundancy_ratio": item.redundancy_ratio, "health_score": item.health_score, "average_pairwise_similarity": item.average_pairwise_similarity}
-            for item in sorted(summaries, key=lambda s: (s.redundancy_ratio, -s.average_pairwise_similarity), reverse=True)[:10]
+            {
+                "class_name": item.class_name,
+                "redundancy_ratio": item.redundancy_ratio,
+                "health_score": item.health_score,
+                "average_pairwise_similarity": item.average_pairwise_similarity,
+            }
+            for item in sorted(
+                summaries, key=lambda s: (s.redundancy_ratio, -s.average_pairwise_similarity), reverse=True
+            )[:10]
         ],
         "most_diverse": [
             {"class_name": item.class_name, "average_novelty": item.average_novelty, "health_score": item.health_score}
@@ -1528,8 +1577,13 @@ def filter_quality_processed(
             for item in health_sorted[:10]
         ],
         "least_healthy": [
-            {"class_name": item.class_name, "health_score": item.health_score, "redundancy_ratio": item.redundancy_ratio}
-            for item in health_sorted[-10:] if item.health_score < 100.0
+            {
+                "class_name": item.class_name,
+                "health_score": item.health_score,
+                "redundancy_ratio": item.redundancy_ratio,
+            }
+            for item in health_sorted[-10:]
+            if item.health_score < 100.0
         ],
     }
 
@@ -1538,8 +1592,12 @@ def filter_quality_processed(
     if export_viz_data:
         viz_npz_path = os.path.join(report_dir, f"{report_prefix}_{stamp}_viz.npz")
         viz_json_path = os.path.join(report_dir, f"{report_prefix}_{stamp}_viz.json")
-        combined_embeddings = np.concatenate(viz_embeddings, axis=0) if viz_embeddings else np.zeros((0, 0), dtype=np.float32)
-        combined_coords = np.concatenate(viz_pca_coords, axis=0) if viz_pca_coords else np.zeros((0, 0), dtype=np.float32)
+        combined_embeddings = (
+            np.concatenate(viz_embeddings, axis=0) if viz_embeddings else np.zeros((0, 0), dtype=np.float32)
+        )
+        combined_coords = (
+            np.concatenate(viz_pca_coords, axis=0) if viz_pca_coords else np.zeros((0, 0), dtype=np.float32)
+        )
         np.savez_compressed(
             viz_npz_path,
             embeddings=combined_embeddings.astype(np.float32),
@@ -1636,23 +1694,25 @@ def filter_quality_processed(
             writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writeheader()
             for s in summaries:
-                writer.writerow({
-                    "class_name": s.class_name,
-                    "total_samples": s.total_samples,
-                    "adaptive_budget": s.adaptive_budget,
-                    "final_kept": s.final_kept,
-                    "fill_ratio": s.fill_ratio,
-                    "min_fill_ratio": s.min_fill_ratio,
-                    "duplicates_removed": s.duplicates_removed,
-                    "redundancy_ratio": s.redundancy_ratio,
-                    "average_pairwise_similarity": s.average_pairwise_similarity,
-                    "health_score": s.health_score,
-                    "collapse_reason": s.collapse_reason,
-                    "max_keep_per_class": max_keep_per_class,
-                    "max_total_kept": max_total_kept,
-                    "min_class_samples": min_class_samples,
-                    "adaptive_relaxed": s.adaptive_relaxed,
-                })
+                writer.writerow(
+                    {
+                        "class_name": s.class_name,
+                        "total_samples": s.total_samples,
+                        "adaptive_budget": s.adaptive_budget,
+                        "final_kept": s.final_kept,
+                        "fill_ratio": s.fill_ratio,
+                        "min_fill_ratio": s.min_fill_ratio,
+                        "duplicates_removed": s.duplicates_removed,
+                        "redundancy_ratio": s.redundancy_ratio,
+                        "average_pairwise_similarity": s.average_pairwise_similarity,
+                        "health_score": s.health_score,
+                        "collapse_reason": s.collapse_reason,
+                        "max_keep_per_class": max_keep_per_class,
+                        "max_total_kept": max_total_kept,
+                        "min_class_samples": min_class_samples,
+                        "adaptive_relaxed": s.adaptive_relaxed,
+                    }
+                )
         print(f"Saved per-class analytics CSV: {analytics_csv}")
     except Exception:
         pass
@@ -1666,37 +1726,107 @@ def filter_quality_processed(
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Hybrid quality + diversity filter for processed .npy samples")
     parser.add_argument("--root", default=ROOT_DIR, help="Root folder containing class subfolders")
-    parser.add_argument("--auto-keep", dest="auto_keep", action="store_true", default=True, help="Use the quality curve to estimate the per-class budget")
-    parser.add_argument("--fixed-keep", dest="auto_keep", action="store_false", help="Use --keep-per-class as a fixed cap instead of the quality curve")
+    parser.add_argument(
+        "--auto-keep",
+        dest="auto_keep",
+        action="store_true",
+        default=True,
+        help="Use the quality curve to estimate the per-class budget",
+    )
+    parser.add_argument(
+        "--fixed-keep",
+        dest="auto_keep",
+        action="store_false",
+        help="Use --keep-per-class as a fixed cap instead of the quality curve",
+    )
     parser.add_argument("--keep-per-class", type=int, default=500, help="Fixed keep count when --fixed-keep is used")
-    parser.add_argument("--quality-coverage", type=float, default=DEFAULT_QUALITY_COVERAGE, help="Fraction of cumulative quality to preserve")
-    parser.add_argument("--shortlist-multiplier", type=float, default=DEFAULT_SHORTLIST_MULTIPLIER, help="Top-K multiplier for shortlist size")
+    parser.add_argument(
+        "--quality-coverage",
+        type=float,
+        default=DEFAULT_QUALITY_COVERAGE,
+        help="Fraction of cumulative quality to preserve",
+    )
+    parser.add_argument(
+        "--shortlist-multiplier",
+        type=float,
+        default=DEFAULT_SHORTLIST_MULTIPLIER,
+        help="Top-K multiplier for shortlist size",
+    )
     parser.add_argument(
         "--duplicate-mode",
         choices=list(DEFAULT_DUPLICATE_THRESHOLDS.keys()),
         default=DEFAULT_DUPLICATE_MODE,
         help=f"Duplicate suppression aggressiveness: {', '.join(DEFAULT_DUPLICATE_THRESHOLDS.keys())} "
-             f"(thresholds: {', '.join(f'{k}={v}' for k, v in DEFAULT_DUPLICATE_THRESHOLDS.items())})",
+        f"(thresholds: {', '.join(f'{k}={v}' for k, v in DEFAULT_DUPLICATE_THRESHOLDS.items())})",
     )
     parser.add_argument(
-        "--duplicate-threshold", type=float, default=None,
+        "--duplicate-threshold",
+        type=float,
+        default=None,
         help="Override cosine similarity threshold. When set, overrides --duplicate-mode.",
     )
     parser.add_argument(
-        "--min-fill-ratio", type=float, default=DEFAULT_MIN_FILL_RATIO,
+        "--min-fill-ratio",
+        type=float,
+        default=DEFAULT_MIN_FILL_RATIO,
         help=f"Minimum fraction of adaptive budget to fill even if duplicates are suppressed (default: {DEFAULT_MIN_FILL_RATIO})",
     )
-    parser.add_argument("--quality-power", type=float, default=DEFAULT_QUALITY_POWER, help="Exponent applied to quality score in final ranking")
-    parser.add_argument("--embedding-checkpoint", default=None, help="Optional trained classifier checkpoint for penultimate-layer embeddings")
-    parser.add_argument("--embedding-batch-size", type=int, default=DEFAULT_EMBEDDING_BATCH_SIZE, help="Batch size for embedding extraction")
-    parser.add_argument("--min-score", type=float, default=DEFAULT_MIN_SCORE, help="Optional safety floor for quality scores")
-    parser.add_argument("--export-viz-data", action="store_true", help="Export PCA-ready embeddings and t-SNE-ready sample metadata")
-    parser.add_argument("--viz-pca-dims", type=int, default=2, help="PCA reduction dimensions for visualization data (default: 2)")
-    parser.add_argument("--no-embedding-cache", dest="embedding_cache", action="store_false", default=True, help="Disable embedding cache")
-    parser.add_argument("--max-keep-per-class", type=int, default=None, help="Hard cap on kept samples per class to limit CPU/embedding work")
-    parser.add_argument("--max-total-kept", type=int, default=None, help="Hard cap on total kept samples across all classes; translated to a per-class cap")
-    parser.add_argument("--min-class-samples", type=int, default=DEFAULT_MIN_CLASS_SAMPLES, help="Minimum samples to keep per class to protect rare classes")
-    parser.add_argument("--archive-root", default=None, help="Directory where deleted samples are copied before removal (default: <root>_del)")
+    parser.add_argument(
+        "--quality-power",
+        type=float,
+        default=DEFAULT_QUALITY_POWER,
+        help="Exponent applied to quality score in final ranking",
+    )
+    parser.add_argument(
+        "--embedding-checkpoint",
+        default=None,
+        help="Optional trained classifier checkpoint for penultimate-layer embeddings",
+    )
+    parser.add_argument(
+        "--embedding-batch-size",
+        type=int,
+        default=DEFAULT_EMBEDDING_BATCH_SIZE,
+        help="Batch size for embedding extraction",
+    )
+    parser.add_argument(
+        "--min-score", type=float, default=DEFAULT_MIN_SCORE, help="Optional safety floor for quality scores"
+    )
+    parser.add_argument(
+        "--export-viz-data", action="store_true", help="Export PCA-ready embeddings and t-SNE-ready sample metadata"
+    )
+    parser.add_argument(
+        "--viz-pca-dims", type=int, default=2, help="PCA reduction dimensions for visualization data (default: 2)"
+    )
+    parser.add_argument(
+        "--no-embedding-cache",
+        dest="embedding_cache",
+        action="store_false",
+        default=True,
+        help="Disable embedding cache",
+    )
+    parser.add_argument(
+        "--max-keep-per-class",
+        type=int,
+        default=None,
+        help="Hard cap on kept samples per class to limit CPU/embedding work",
+    )
+    parser.add_argument(
+        "--max-total-kept",
+        type=int,
+        default=None,
+        help="Hard cap on total kept samples across all classes; translated to a per-class cap",
+    )
+    parser.add_argument(
+        "--min-class-samples",
+        type=int,
+        default=DEFAULT_MIN_CLASS_SAMPLES,
+        help="Minimum samples to keep per class to protect rare classes",
+    )
+    parser.add_argument(
+        "--archive-root",
+        default=None,
+        help="Directory where deleted samples are copied before removal (default: <root>_del)",
+    )
     parser.add_argument("--report-dir", default=DEFAULT_REPORT_DIR, help="Directory for JSON and CSV reports")
     parser.add_argument("--report-prefix", default=DEFAULT_REPORT_PREFIX, help="Report filename prefix")
     parser.add_argument("--dry-run", action="store_true", help="Print what would be deleted without changing files")

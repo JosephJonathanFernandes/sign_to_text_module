@@ -47,7 +47,14 @@ def _default_output_path(checkpoint_path: str) -> str:
     return str(path.with_name(f"{path.stem}_quantized.pt"))
 
 
-def _quantize_single_checkpoint(checkpoint_path: str, output_path: str, sample: np.ndarray, proximity: np.ndarray | None, warmup_iters: int, benchmark_iters: int) -> dict:
+def _quantize_single_checkpoint(
+    checkpoint_path: str,
+    output_path: str,
+    sample: np.ndarray,
+    proximity: np.ndarray | None,
+    warmup_iters: int,
+    benchmark_iters: int,
+) -> dict:
     checkpoint = load_checkpoint(checkpoint_path, map_location="cpu")
     if checkpoint.get("quantized") is True:
         raise ValueError(f"Checkpoint is already quantized: {checkpoint_path}")
@@ -123,12 +130,28 @@ def _quantize_single_checkpoint(checkpoint_path: str, output_path: str, sample: 
             "fps": round(reloaded_benchmark.fps, 4),
         },
         "bundle_keys": sorted(bundle.keys()),
-        "size_reduction_pct": round(((fp32_size_mb - quantized_size_mb) / fp32_size_mb * 100.0) if fp32_size_mb > 0 else 0.0, 2),
-        "latency_reduction_pct": round(((fp32_benchmark.avg_ms - quantized_benchmark.avg_ms) / fp32_benchmark.avg_ms * 100.0) if fp32_benchmark.avg_ms > 0 else 0.0, 2),
+        "size_reduction_pct": round(
+            ((fp32_size_mb - quantized_size_mb) / fp32_size_mb * 100.0) if fp32_size_mb > 0 else 0.0, 2
+        ),
+        "latency_reduction_pct": round(
+            (
+                ((fp32_benchmark.avg_ms - quantized_benchmark.avg_ms) / fp32_benchmark.avg_ms * 100.0)
+                if fp32_benchmark.avg_ms > 0
+                else 0.0
+            ),
+            2,
+        ),
     }
 
 
-def _batch_quantize_ensemble(ensemble_dir: str, output_dir: str, sample: np.ndarray, proximity: np.ndarray | None, warmup_iters: int, benchmark_iters: int) -> list[dict]:
+def _batch_quantize_ensemble(
+    ensemble_dir: str,
+    output_dir: str,
+    sample: np.ndarray,
+    proximity: np.ndarray | None,
+    warmup_iters: int,
+    benchmark_iters: int,
+) -> list[dict]:
     results: list[dict] = []
     os.makedirs(output_dir, exist_ok=True)
     for entry in sorted(os.listdir(ensemble_dir)):
@@ -148,11 +171,13 @@ def _batch_quantize_ensemble(ensemble_dir: str, output_dir: str, sample: np.ndar
                 )
             )
         except Exception as exc:
-            results.append({
-                "checkpoint": os.path.abspath(input_path),
-                "output": os.path.abspath(output_path),
-                "error": str(exc),
-            })
+            results.append(
+                {
+                    "checkpoint": os.path.abspath(input_path),
+                    "output": os.path.abspath(output_path),
+                    "error": str(exc),
+                }
+            )
     return results
 
 
@@ -165,7 +190,9 @@ def main() -> None:
     parser.add_argument("--sample-npy", help="Optional representative .npy sequence for benchmarking")
     parser.add_argument("--warmup-iters", type=int, default=25, help="Warmup iterations before timing")
     parser.add_argument("--benchmark-iters", type=int, default=100, help="Timed benchmark iterations")
-    parser.add_argument("--backend", choices=["auto", "fbgemm", "qnnpack"], default="auto", help="Quantized CPU backend")
+    parser.add_argument(
+        "--backend", choices=["auto", "fbgemm", "qnnpack"], default="auto", help="Quantized CPU backend"
+    )
     args = parser.parse_args()
 
     if args.backend == "auto":

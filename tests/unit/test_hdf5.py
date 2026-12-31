@@ -18,7 +18,6 @@ import tempfile
 import numpy as np
 import pytest
 
-
 pytestmark = pytest.mark.unit
 
 INPUT_SIZE = 506
@@ -30,6 +29,7 @@ class TestAlignInputSize:
 
     def _align(self, seq):
         from src.preprocessing.dataset import ISLDataset
+
         return ISLDataset._align_input_size(seq)
 
     def test_correct_size_unchanged(self):
@@ -57,6 +57,7 @@ class TestPrepareSequence:
 
     def _prepare(self, seq, augment=False):
         from src.preprocessing.dataset import ISLDataset
+
         return ISLDataset._prepare_sequence(seq, augment=augment)
 
     def test_output_shapes(self):
@@ -81,6 +82,7 @@ class TestPrepareSequence:
 class TestMixupCutmix:
     def test_mixup_shape_preserved(self):
         from src.preprocessing.dataset import ISLDataset
+
         rng = np.random.default_rng(0)
         s1 = rng.standard_normal((NUM_FRAMES, INPUT_SIZE)).astype(np.float32)
         s2 = rng.standard_normal((NUM_FRAMES, INPUT_SIZE)).astype(np.float32)
@@ -90,6 +92,7 @@ class TestMixupCutmix:
 
     def test_cutmix_shape_preserved(self):
         from src.preprocessing.dataset import ISLDataset
+
         rng = np.random.default_rng(1)
         s1 = rng.standard_normal((NUM_FRAMES, INPUT_SIZE)).astype(np.float32)
         s2 = rng.standard_normal((NUM_FRAMES, INPUT_SIZE)).astype(np.float32)
@@ -107,8 +110,9 @@ class TestHDF5Metadata:
         if not os.path.exists(h5_path):
             pytest.skip("assets/dataset.h5 not present — skipping HDF5 test")
 
-        import h5py
         import json
+
+        import h5py
 
         with h5py.File(h5_path, "r") as f:
             sample_count = f.attrs["sample_count"]

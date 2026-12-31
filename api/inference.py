@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from src.inference.ensemble import ensemble_predict, check_ood
+from src.inference.ensemble import check_ood, ensemble_predict
 
 
 def run_predict(
@@ -57,7 +57,7 @@ def run_predict(
         "predicted_word": word.upper(),
         "confidence": response_confidence,
     }
-    
+
     if is_ood:
         response["reject_reason"] = ood_reason
 

@@ -7,21 +7,22 @@ and is more realistic than global mixing.
 Usage:
     python merge_augmentations.py processed --output_dir processed_merge --n 2
 """
+
 from __future__ import annotations
 
 import os
-import uuid
 import random
+import uuid
 from typing import Optional
 
 import numpy as np
 
 from src.preprocessing.augmentations import (
-    _split_pos_vel,
-    _recompute_velocity,
-    _pack_seq,
-    NUM_FRAMES,
     INPUT_SIZE,
+    NUM_FRAMES,
+    _pack_seq,
+    _recompute_velocity,
+    _split_pos_vel,
     spatial_noise_injection,
 )
 
@@ -36,12 +37,7 @@ def _is_webcam_file(filename: str) -> bool:
 def _is_base_webcam_file(filename: str) -> bool:
     """Return True only for original webcam samples, not generated derivatives."""
     name = filename.lower()
-    return (
-        "webcam" in name
-        and "_aug_" not in name
-        and "_merge_" not in name
-        and "_mrg_" not in name
-    )
+    return "webcam" in name and "_aug_" not in name and "_merge_" not in name and "_mrg_" not in name
 
 
 def _compact_sample_stem(filename: str, max_len: int = 28) -> str:
@@ -70,7 +66,7 @@ def frame_splice_merge(a: np.ndarray, b: np.ndarray, min_span: int = 3, max_span
     start = random.randint(0, NUM_FRAMES - L)
 
     merged_pos = pos_a.copy()
-    merged_pos[start:start + L] = pos_b[start:start + L]
+    merged_pos[start : start + L] = pos_b[start : start + L]
 
     merged_vel = _recompute_velocity(merged_pos) if vel_a is not None else None
     return _pack_seq(merged_pos, merged_vel)
@@ -209,7 +205,7 @@ def tempo_aligned_splice_merge(
     return _pack_seq(merged_pos, merged_vel)
 
 
-def weighted_blend_merge(a: np.ndarray, b: np.ndarray, alpha: Optional[float] = None) -> np.ndarray:
+def weighted_blend_merge(a: np.ndarray, b: np.ndarray, alpha: float | None = None) -> np.ndarray:
     """Blend two sequences to simulate a new signer style identity."""
     if a.shape != (NUM_FRAMES, INPUT_SIZE) or b.shape != (NUM_FRAMES, INPUT_SIZE):
         raise ValueError("Input sequences must have shape (NUM_FRAMES, INPUT_SIZE)")
@@ -297,7 +293,7 @@ def left_right_cross_swap_merge(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return _pack_seq(merged_pos, merged_vel)
 
 
-def blend_then_noise_merge(a: np.ndarray, b: np.ndarray, alpha: Optional[float] = None) -> np.ndarray:
+def blend_then_noise_merge(a: np.ndarray, b: np.ndarray, alpha: float | None = None) -> np.ndarray:
     """Blend first, then inject controlled landmark noise to avoid oversmoothing."""
     blended = weighted_blend_merge(a, b, alpha=alpha)
     sigma = float(np.random.uniform(0.005, 0.012))
@@ -306,14 +302,16 @@ def blend_then_noise_merge(a: np.ndarray, b: np.ndarray, alpha: Optional[float] 
 
 def hybrid_merge(a: np.ndarray, b: np.ndarray, min_span: int = 3, max_span: int = 10) -> np.ndarray:
     """Apply two merge operations to create stronger signer simulation."""
-    mode = random.choice([
-        "splice_blend",
-        "swap_splice",
-        "swap_blend",
-        "crossfade_blend",
-        "tempo_splice",
-        "proximity_blend_noise",
-    ])
+    mode = random.choice(
+        [
+            "splice_blend",
+            "swap_splice",
+            "swap_blend",
+            "crossfade_blend",
+            "tempo_splice",
+            "proximity_blend_noise",
+        ]
+    )
     if mode == "splice_blend":
         s = frame_splice_merge(a, b, min_span=min_span, max_span=max_span)
         return weighted_blend_merge(s, b)
@@ -334,16 +332,16 @@ def hybrid_merge(a: np.ndarray, b: np.ndarray, min_span: int = 3, max_span: int 
 
 def merge_dataset(
     input_dir: str,
-    output_dir: Optional[str] = None,
+    output_dir: str | None = None,
     per_sample: int = 1,
     min_span: int = 3,
     max_span: int = 10,
     mode: str = "hybrid",
-    class_only: Optional[str] = None,
+    class_only: str | None = None,
 ):
     """For each class folder under `input_dir`, create `per_sample` merged
     samples per original by splicing a random peer from same class.
-    
+
     Args:
         class_only: If set, only process this specific class folder.
     """
@@ -354,7 +352,9 @@ def merge_dataset(
     if class_only:
         matching = [c for c in classes_to_process if c == class_only]
         if not matching:
-            raise ValueError(f"Class '{class_only}' not found in {input_dir}. Available: {', '.join(classes_to_process[:5])}...")
+            raise ValueError(
+                f"Class '{class_only}' not found in {input_dir}. Available: {', '.join(classes_to_process[:5])}..."
+            )
         classes_to_process = matching
 
     for cls in classes_to_process:
@@ -364,10 +364,7 @@ def merge_dataset(
             continue
         os.makedirs(cls_out, exist_ok=True)
 
-        npy_files = [
-            f for f in sorted(os.listdir(cls_in))
-            if f.endswith('.npy') and _is_base_webcam_file(f)
-        ]
+        npy_files = [f for f in sorted(os.listdir(cls_in)) if f.endswith(".npy") and _is_base_webcam_file(f)]
         if len(npy_files) < 2:
             print(f"[Merge] Skipping class '{cls}' (need >=2 webcam samples)")
             continue
@@ -422,32 +419,32 @@ def merge_dataset(
         print(f"[Merge] Saved merged samples for class '{cls}' to '{cls_out}'")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description='Create frame-splice merged samples')
-    parser.add_argument('input_dir', nargs='?', default='processed')
-    parser.add_argument('--output_dir', default=None)
-    parser.add_argument('--n', type=int, default=1, help='merged samples per original')
-    parser.add_argument('--min_span', type=int, default=3)
-    parser.add_argument('--max_span', type=int, default=8)
+    parser = argparse.ArgumentParser(description="Create frame-splice merged samples")
+    parser.add_argument("input_dir", nargs="?", default="processed")
+    parser.add_argument("--output_dir", default=None)
+    parser.add_argument("--n", type=int, default=1, help="merged samples per original")
+    parser.add_argument("--min_span", type=int, default=3)
+    parser.add_argument("--max_span", type=int, default=8)
     parser.add_argument(
-        '--mode',
+        "--mode",
         choices=[
-            'splice',
-            'crossfade_splice',
-            'multi_splice',
-            'tempo_aligned_splice',
-            'blend',
-            'blend_then_noise',
-            'hand_swap',
-            'proximity_only_swap',
-            'left_right_cross_swap',
-            'hybrid',
+            "splice",
+            "crossfade_splice",
+            "multi_splice",
+            "tempo_aligned_splice",
+            "blend",
+            "blend_then_noise",
+            "hand_swap",
+            "proximity_only_swap",
+            "left_right_cross_swap",
+            "hybrid",
         ],
-        default='hybrid',
+        default="hybrid",
     )
-    parser.add_argument('--class', dest='class_only', default=None, help='Only process this specific class')
+    parser.add_argument("--class", dest="class_only", default=None, help="Only process this specific class")
     args = parser.parse_args()
 
     merge_dataset(

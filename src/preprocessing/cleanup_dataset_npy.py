@@ -13,12 +13,12 @@ Behavior:
 - Delete only files inside class folders (safe checks).
 """
 
-import os
-import random
 import argparse
 import math
-import numpy as np
+import os
+import random
 
+import numpy as np
 
 # ------------------------------
 # Configurable settings
@@ -294,25 +294,23 @@ def clean_class_folder(
         else:
             original_files.append(fpath)
 
-    print(f"  [Class={os.path.basename(class_dir)}] originals={len(original_files)} aug={len(aug_files)} merge={len(merge_files)}")
+    print(
+        f"  [Class={os.path.basename(class_dir)}] originals={len(original_files)} aug={len(aug_files)} merge={len(merge_files)}"
+    )
 
     if len(aug_files) > batch_size:
         kept_aug, del_aug, aug_dup_removed = _select_diverse_subset_stream(
             aug_files, max_aug, rng, tag="aug", batch_size=batch_size, sample_fraction=sample_fraction
         )
     else:
-        kept_aug, del_aug, aug_dup_removed = _select_diverse_subset(
-            aug_files, max_aug, rng, tag="aug"
-        )
+        kept_aug, del_aug, aug_dup_removed = _select_diverse_subset(aug_files, max_aug, rng, tag="aug")
 
     if len(merge_files) > batch_size:
         kept_merge, del_merge, merge_dup_removed = _select_diverse_subset_stream(
             merge_files, max_merge, rng, tag="merge", batch_size=batch_size, sample_fraction=sample_fraction
         )
     else:
-        kept_merge, del_merge, merge_dup_removed = _select_diverse_subset(
-            merge_files, max_merge, rng, tag="merge"
-        )
+        kept_merge, del_merge, merge_dup_removed = _select_diverse_subset(merge_files, max_merge, rng, tag="merge")
 
     deleted_count = 0
     for path in sorted(del_aug | del_merge):
@@ -350,9 +348,7 @@ def clean_dataset(
         raise FileNotFoundError(f"Root directory not found: {root_abs}")
 
     class_dirs = [
-        os.path.join(root_abs, d)
-        for d in sorted(os.listdir(root_abs))
-        if os.path.isdir(os.path.join(root_abs, d))
+        os.path.join(root_abs, d) for d in sorted(os.listdir(root_abs)) if os.path.isdir(os.path.join(root_abs, d))
     ]
 
     if class_only:

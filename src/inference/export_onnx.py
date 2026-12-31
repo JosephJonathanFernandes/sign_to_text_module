@@ -223,7 +223,7 @@ def main() -> None:
     save_metadata(cfg.output_path, export_meta, ckpt_meta)
 
     print("=" * 80)
-    print(f"✓ Export successful")
+    print("✓ Export successful")
     print(f"  Model: {export_meta['output_path']}")
     print(f"  Size: {export_meta['model_size_bytes'] / 1024 / 1024:.2f} MB")
     print("=" * 80)

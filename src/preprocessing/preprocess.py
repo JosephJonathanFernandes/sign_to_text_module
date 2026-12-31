@@ -9,21 +9,22 @@ import hashlib
 import os
 import random
 import shutil
-from typing import Callable
+from collections.abc import Callable
 
 import cv2
-import numpy as np
 import mediapipe as mp
+import numpy as np
 from mediapipe.tasks.python import BaseOptions
-from src.utils.pipeline_logger import PipelineLogger
 from mediapipe.tasks.python.vision import (
-    HandLandmarker,
-    HandLandmarkerOptions,
     FaceLandmarker,
     FaceLandmarkerOptions,
+    HandLandmarker,
+    HandLandmarkerOptions,
     RunningMode,
 )
+
 from src.core.config import get_config
+from src.utils.pipeline_logger import PipelineLogger
 
 cfg = get_config()
 
@@ -56,10 +57,10 @@ FACE_RIGHT_EYE_INDEX = cfg.preprocessing.face_right_eye_index
 # Reusable buffers to avoid per-frame np.zeros() allocations in feature extraction
 # Thread-safe via thread-local storage; safe because arrays reset each frame
 _LANDMARK_BUFFERS = {
-    'left_raw': np.zeros(LANDMARK_DIM, dtype=np.float32),
-    'right_raw': np.zeros(LANDMARK_DIM, dtype=np.float32),
-    'left_rel': np.zeros(LANDMARK_DIM, dtype=np.float32),
-    'right_rel': np.zeros(LANDMARK_DIM, dtype=np.float32),
+    "left_raw": np.zeros(LANDMARK_DIM, dtype=np.float32),
+    "right_raw": np.zeros(LANDMARK_DIM, dtype=np.float32),
+    "left_rel": np.zeros(LANDMARK_DIM, dtype=np.float32),
+    "right_rel": np.zeros(LANDMARK_DIM, dtype=np.float32),
 }
 
 _FACE_WARNING_SHOWN = False
@@ -127,7 +128,7 @@ def _build_square_crop(
     x0 = max(0, min(x0, width - crop_size))
     y0 = max(0, min(y0, height - crop_size))
 
-    cropped = frame[y0:y0 + crop_size, x0:x0 + crop_size]
+    cropped = frame[y0 : y0 + crop_size, x0 : x0 + crop_size]
     interpolation = cv2.INTER_LANCZOS4
     return cv2.resize(cropped, (target_width, target_height), interpolation=interpolation)
 
@@ -247,7 +248,7 @@ def _apply_visual_effect(
         # Encode/decode with low JPEG quality to introduce blocky artifacts
         quality = rng.randint(25, 65)
         encode_param = [int(cv2.IMWRITE_JPEG_QUALITY), quality]
-        ret, encimg = cv2.imencode('.jpg', frame, encode_param)
+        ret, encimg = cv2.imencode(".jpg", frame, encode_param)
         if not ret:
             return frame
         decimg = cv2.imdecode(encimg, cv2.IMREAD_COLOR)
@@ -257,7 +258,7 @@ def _apply_visual_effect(
         # Gamma correction (gamma <1 brighter, >1 darker)
         g = rng.uniform(0.7, 1.4)
         inv = 1.0 / g
-        table = np.array([((i / 255.0) ** inv) * 255 for i in np.arange(256)]).astype('uint8')
+        table = np.array([((i / 255.0) ** inv) * 255 for i in np.arange(256)]).astype("uint8")
         return cv2.LUT(frame, table)
 
     if effect_name == "white_balance":
@@ -296,11 +297,11 @@ def _make_augmented_variants(
     target_height: int,
 ) -> list[tuple[str, Callable[[np.ndarray], np.ndarray]]]:
     """Build all combination variants: 3 crops × 10 effects = 30 total.
-    
+
     Systematically covers ALL combinations:
     - Variants 1-3: Spatial only (center, left, right crops)
     - Variants 4-33: All 3 crops × 10 effects (center+effect, left+effect, right+effect)
-    
+
     Order:
     - Variants 4-13: center crop + each effect (brightness through coarse_dropout)
     - Variants 14-23: left crop + each effect
@@ -312,28 +313,41 @@ def _make_augmented_variants(
 
     rng = random.Random(seed)
     variants: list[tuple[str, Callable[[np.ndarray], np.ndarray]]] = []
-    
+
     # All effects in deterministic order
     all_effects = (
-        "brightness", "contrast", "hue", "fog", "rotation",
-        "scale", "color_jitter", "noise", "pixel_dropout", "coarse_dropout",
+        "brightness",
+        "contrast",
+        "hue",
+        "fog",
+        "rotation",
+        "scale",
+        "color_jitter",
+        "noise",
+        "pixel_dropout",
+        "coarse_dropout",
         # Added effects
-        "motion_blur", "defocus_blur", "jpeg_artifact", "gamma", "white_balance", "perspective_warp", "temporal_jitter",
+        "motion_blur",
+        "defocus_blur",
+        "jpeg_artifact",
+        "gamma",
+        "white_balance",
+        "perspective_warp",
+        "temporal_jitter",
     )
-    
+
     # All crop positions
     all_crops = ("center", "left", "right")
 
     # Variant 1-3: Spatial only (baseline variants)
     for crop_idx, crop_pos in enumerate(all_crops, 1):
         if augment_count >= crop_idx:
-            def _spatial_only(
-                frame: np.ndarray, 
-                pos: str = crop_pos
-            ) -> np.ndarray:
+
+            def _spatial_only(frame: np.ndarray, pos: str = crop_pos) -> np.ndarray:
                 return _build_square_crop(frame, pos, target_width, target_height)
+
             variants.append((f"aug{crop_idx}", _spatial_only))
-    
+
     # Variants 4-33: All crop × effect combinations
     variant_idx = 4
     for crop_pos in all_crops:
@@ -369,17 +383,14 @@ def _make_augmented_variants(
             else:
                 # Create closure with current crop_pos and effect_name
                 def _aug_crop_effect(
-                    frame: np.ndarray,
-                    crop: str = crop_pos,
-                    effect: str = effect_name,
-                    local_rng: random.Random = rng
+                    frame: np.ndarray, crop: str = crop_pos, effect: str = effect_name, local_rng: random.Random = rng
                 ) -> np.ndarray:
                     base = _build_square_crop(frame, crop, target_width, target_height)
                     return _apply_visual_effect(base, effect, local_rng)
 
                 variants.append((f"aug{variant_idx}", _aug_crop_effect))
             variant_idx += 1
-        
+
         if variant_idx > augment_count:
             break
 
@@ -447,12 +458,18 @@ def augment_video_dataset(
     Copies every original .mp4/.mov file into output_dir and generates up to
     four additional, separate augmentations per original video until the per-
     class threshold is reached.
-    
+
     Args:
         class_only: If set, only augment this specific class folder.
     """
     if pipeline_log:
-        pipeline_log.event("augment_start", input_dir=input_dir, output_dir=output_dir, max_videos_per_class=max_videos_per_class, class_only=class_only)
+        pipeline_log.event(
+            "augment_start",
+            input_dir=input_dir,
+            output_dir=output_dir,
+            max_videos_per_class=max_videos_per_class,
+            class_only=class_only,
+        )
     input_dir = os.path.abspath(input_dir)
     output_dir = os.path.abspath(output_dir)
 
@@ -463,17 +480,16 @@ def augment_video_dataset(
         shutil.rmtree(output_dir)
     os.makedirs(output_dir, exist_ok=True)
 
-    class_folders = sorted([
-        d for d in os.listdir(input_dir)
-        if os.path.isdir(os.path.join(input_dir, d))
-    ])
+    class_folders = sorted([d for d in os.listdir(input_dir) if os.path.isdir(os.path.join(input_dir, d))])
     if not class_folders:
         raise FileNotFoundError(f"No class folders found in {input_dir}")
-    
+
     if class_only:
         matching = [c for c in class_folders if c == class_only]
         if not matching:
-            raise ValueError(f"Class '{class_only}' not found in {input_dir}. Available: {', '.join(class_folders[:5])}...")
+            raise ValueError(
+                f"Class '{class_only}' not found in {input_dir}. Available: {', '.join(class_folders[:5])}..."
+            )
         class_folders = matching
 
     print(f"[VideoAug] Found {len(class_folders)} classes")
@@ -484,10 +500,9 @@ def augment_video_dataset(
         cls_out = os.path.join(output_dir, cls_folder)
         os.makedirs(cls_out, exist_ok=True)
 
-        videos = sorted([
-            f for f in os.listdir(cls_in)
-            if os.path.isfile(os.path.join(cls_in, f)) and _is_augmentable_video(f)
-        ])
+        videos = sorted(
+            [f for f in os.listdir(cls_in) if os.path.isfile(os.path.join(cls_in, f)) and _is_augmentable_video(f)]
+        )
 
         originals_copied = 0
         augmented_written = 0
@@ -511,7 +526,7 @@ def augment_video_dataset(
                 continue
 
             stem, _ = os.path.splitext(vid_file)
-            seed_bytes = f"{cls_folder}/{vid_file}/{index}".encode("utf-8")
+            seed_bytes = f"{cls_folder}/{vid_file}/{index}".encode()
             seed = int.from_bytes(hashlib.sha256(seed_bytes).digest()[:4], "big")
             variants = _make_augmented_variants(
                 aug_budget,
@@ -576,15 +591,11 @@ def create_landmarker(
     # For webcam: use lower confidence to prevent dropping hands near face/chest
     min_conf = 0.35 if for_webcam else 0.3
     tracking_conf = 0.4 if for_webcam else min_conf
-    
-    running_mode = RunningMode.IMAGE if force_image_mode else (
-        RunningMode.VIDEO if for_webcam else RunningMode.IMAGE
-    )
+
+    running_mode = RunningMode.IMAGE if force_image_mode else (RunningMode.VIDEO if for_webcam else RunningMode.IMAGE)
 
     options = HandLandmarkerOptions(
-        base_options=BaseOptions(
-            model_asset_path=HAND_LANDMARKER_MODEL
-        ),
+        base_options=BaseOptions(model_asset_path=HAND_LANDMARKER_MODEL),
         running_mode=running_mode,
         num_hands=num_hands,
         min_hand_detection_confidence=min_conf,
@@ -605,13 +616,11 @@ def create_face_landmarker(for_webcam: bool = False) -> FaceLandmarker | None:
     try:
         # For webcam: lower confidence so face is not dropped when hands pass over chin
         min_conf = 0.35 if for_webcam else 0.3
-        
+
         running_mode = RunningMode.VIDEO if for_webcam else RunningMode.IMAGE
 
         options = FaceLandmarkerOptions(
-            base_options=BaseOptions(
-                model_asset_path=FACE_LANDMARKER_MODEL
-            ),
+            base_options=BaseOptions(model_asset_path=FACE_LANDMARKER_MODEL),
             running_mode=running_mode,
             num_faces=1,
             min_face_detection_confidence=min_conf,
@@ -621,10 +630,7 @@ def create_face_landmarker(for_webcam: bool = False) -> FaceLandmarker | None:
         return FaceLandmarker.create_from_options(options)
     except Exception:
         if not _FACE_WARNING_SHOWN:
-            print(
-                "[WARN] FaceLandmarker unavailable; "
-                "face-relative features will be zeroed."
-            )
+            print("[WARN] FaceLandmarker unavailable; " "face-relative features will be zeroed.")
             _FACE_WARNING_SHOWN = True
         return None
 
@@ -641,32 +647,32 @@ _create_landmarker = create_landmarker
 def _crop_frame_to_webcam_size(frame, target_w=WEBCAM_WIDTH, target_h=WEBCAM_HEIGHT):
     """
     Center-crop frame to webcam size (640x480) for training/inference consistency.
-    
+
     If frame is smaller than target, it's resized instead to maintain aspect ratio.
     This ensures all frames processed by MediaPipe have consistent geometry.
-    
+
     Args:
         frame: Input frame (h, w, 3)
         target_w: Target width (640)
         target_h: Target height (480)
-    
+
     Returns:
         Cropped/resized frame (target_h, target_w, 3)
     """
     if frame is None:
         return None
-    
+
     h, w = frame.shape[:2]
-    
+
     # If frame is smaller than target, resize to fit
     if w < target_w or h < target_h:
         return cv2.resize(frame, (target_w, target_h), interpolation=cv2.INTER_LINEAR)
-    
+
     # Center-crop to target size
     x_offset = (w - target_w) // 2
     y_offset = (h - target_h) // 2
-    
-    return frame[y_offset:y_offset + target_h, x_offset:x_offset + target_w]
+
+    return frame[y_offset : y_offset + target_h, x_offset : x_offset + target_w]
 
 
 def _extract_face_anchor(face_landmarks):
@@ -701,7 +707,7 @@ def compute_face_relative_features(
     Convert hand landmarks into face-relative coordinates.
 
     If face or hand is missing, returns all zeros (63 dims).
-    
+
     Args:
         face_landmarks: MediaPipe face landmarks
         hand_landmarks: MediaPipe hand landmarks
@@ -723,7 +729,7 @@ def compute_face_relative_features(
 
     # PHASE 1 OPTIMIZATION: Use pre-allocated buffer if provided
     out = out_buffer if out_buffer is not None else np.zeros(LANDMARK_DIM, dtype=np.float32)
-    
+
     for i, lm in enumerate(hand_landmarks):
         base = i * NUM_COORDS
         out[base] = (lm.x - face_center[0]) / scale
@@ -749,10 +755,7 @@ def extract_landmarks_with_face_relative(
     rgb = None
     if hand_result is None:
         if frame is None or landmarker is None:
-            raise ValueError(
-                "frame and landmarker are required when hand_result "
-                "is not provided"
-            )
+            raise ValueError("frame and landmarker are required when hand_result " "is not provided")
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
         hand_result = landmarker.detect(mp_image)
@@ -769,7 +772,7 @@ def extract_landmarks_with_face_relative(
             if face_result.face_landmarks:
                 face_landmarks = face_result.face_landmarks[0]
 
-    from src.shared.feature_extractor import build_single_frame_features, LANDMARK_DIM, NUM_COORDS
+    from src.shared.feature_extractor import LANDMARK_DIM, NUM_COORDS, build_single_frame_features
 
     left_raw = np.zeros(LANDMARK_DIM, dtype=np.float32)
     right_raw = np.zeros(LANDMARK_DIM, dtype=np.float32)
@@ -780,7 +783,7 @@ def extract_landmarks_with_face_relative(
     ):
         label = handedness_list[0].display_name  # "Right" or "Left"
         target = left_raw if label == "Left" else right_raw
-        
+
         for i, lm in enumerate(hand):
             base = i * NUM_COORDS
             target[base] = lm.x
@@ -796,8 +799,8 @@ def extract_landmarks_with_face_relative(
             for idx in [1, 33, 263]:
                 base = idx * NUM_COORDS
                 face_raw[base] = face_landmarks[idx].x
-                face_raw[base+1] = face_landmarks[idx].y
-                face_raw[base+2] = face_landmarks[idx].z
+                face_raw[base + 1] = face_landmarks[idx].y
+                face_raw[base + 2] = face_landmarks[idx].z
 
     return build_single_frame_features(left_raw, right_raw, face_raw)
 
@@ -944,16 +947,13 @@ def preprocess_dataset(input_dir: str = DATASET_DIR, pipeline_log: PipelineLogge
     """
     if pipeline_log:
         pipeline_log.event("preprocess_start", input_dir=input_dir, output_dir=PROCESSED_DIR)
-    
+
     os.makedirs(PROCESSED_DIR, exist_ok=True)
 
     input_dir = os.path.abspath(input_dir)
 
     # Discover classes from folder names
-    class_folders = sorted([
-        d for d in os.listdir(input_dir)
-        if os.path.isdir(os.path.join(input_dir, d))
-    ])
+    class_folders = sorted([d for d in os.listdir(input_dir) if os.path.isdir(os.path.join(input_dir, d))])
 
     if not class_folders:
         raise FileNotFoundError(f"No class folders found in {input_dir}")
@@ -972,10 +972,7 @@ def preprocess_dataset(input_dir: str = DATASET_DIR, pipeline_log: PipelineLogge
         os.makedirs(save_dir, exist_ok=True)
 
         # Get video files
-        videos = [
-            f for f in os.listdir(cls_path)
-            if f.lower().endswith(VIDEO_EXTENSIONS)
-        ]
+        videos = [f for f in os.listdir(cls_path) if f.lower().endswith(VIDEO_EXTENSIONS)]
         print(f"  Class '{label}': {len(videos)} videos")
 
         count = 0

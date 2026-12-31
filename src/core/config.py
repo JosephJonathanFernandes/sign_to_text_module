@@ -19,10 +19,11 @@ logical sections: Paths, Feature Dimensions, Model Architecture, Training, Infer
     cfg.validate()        # Validate consistency (auto-called at module load)
 """
 
-import os
 import hashlib
+import os
 from dataclasses import dataclass, field
-from typing import Tuple, Optional
+from typing import Optional, Tuple
+
 import torch
 
 # ========================================================================================
@@ -30,38 +31,66 @@ import torch
 # ========================================================================================
 
 CONFIG_VERSION = "2.0.0"  # Bump when making breaking config changes
-DEBUG_MODE = False        # Set to True for verbose config diagnostics
+DEBUG_MODE = False  # Set to True for verbose config diagnostics
 
 
 # ========================================================================================
 # ─────── PATHS CONFIGURATION ──────────────────────────────────────────────
 # ========================================================================================
 
+
 @dataclass
 class PathsConfig:
     """File and directory paths for the ISL pipeline."""
 
     base_dir: str = field(default_factory=lambda: os.path.dirname(os.path.abspath(__file__)))
-    dataset_dir: str = field(default_factory=lambda: os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "Dataset"))
-    processed_dir: str = field(default_factory=lambda: os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "processed"))
-    augmented_dataset_dir: str = field(default_factory=lambda: os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "augmented_dataset"))
-    model_save_path: str = field(default_factory=lambda: os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "model.pth"))
-    ensemble_dir: str = field(default_factory=lambda: os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "ensemble"))
-    pseudo_data_dir: str = field(default_factory=lambda: os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "pseudo_data"))
-    adapter_weights_dir: str = field(default_factory=lambda: os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "adapter_weights"))
-    hand_landmarker_model: str = field(default_factory=lambda: os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "hand_landmarker.task"))
-    face_landmarker_model: str = field(default_factory=lambda: os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "face_landmarker.task"))
+    dataset_dir: str = field(
+        default_factory=lambda: os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "Dataset"
+        )
+    )
+    processed_dir: str = field(
+        default_factory=lambda: os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "processed"
+        )
+    )
+    augmented_dataset_dir: str = field(
+        default_factory=lambda: os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "augmented_dataset"
+        )
+    )
+    model_save_path: str = field(
+        default_factory=lambda: os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "model.pth"
+        )
+    )
+    ensemble_dir: str = field(
+        default_factory=lambda: os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "ensemble"
+        )
+    )
+    pseudo_data_dir: str = field(
+        default_factory=lambda: os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "pseudo_data"
+        )
+    )
+    adapter_weights_dir: str = field(
+        default_factory=lambda: os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "adapter_weights"
+        )
+    )
+    hand_landmarker_model: str = field(
+        default_factory=lambda: os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "hand_landmarker.task"
+        )
+    )
+    face_landmarker_model: str = field(
+        default_factory=lambda: os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "face_landmarker.task"
+        )
+    )
 
-    video_extensions: Tuple[str, ...] = (".mp4", ".mov", ".avi", ".mkv")
+    video_extensions: tuple[str, ...] = (".mp4", ".mov", ".avi", ".mkv")
     num_folds: int = 5  # K-fold cross-validation
 
 
@@ -69,13 +98,14 @@ class PathsConfig:
 # ─────── LANDMARK & FEATURE DIMENSION CONFIGURATION ──────────────────────
 # ========================================================================================
 
+
 @dataclass
 class LandmarkConfig:
     """Landmark detection and raw feature dimensions."""
 
-    num_landmarks: int = 21       # MediaPipe hand landmarks per hand
-    num_coords: int = 3           # (x, y, z) coordinates per landmark
-    num_hands: int = 2            # Capture both hands (right=0, left=1)
+    num_landmarks: int = 21  # MediaPipe hand landmarks per hand
+    num_coords: int = 3  # (x, y, z) coordinates per landmark
+    num_hands: int = 2  # Capture both hands (right=0, left=1)
 
     # Computed properties (do not modify directly)
     @property
@@ -154,6 +184,7 @@ class FrameFeaturesConfig:
 # ─────── PREPROCESSING & EXTRACTION CONFIGURATION ──────────────────────
 # ========================================================================================
 
+
 @dataclass
 class PreprocessingConfig:
     """Video preprocessing and frame extraction settings."""
@@ -217,12 +248,13 @@ class PreprocessingConfig:
     @property
     def diagonal_pixels(self) -> float:
         """Frame diagonal in pixels (used for resolution-independent scaling)."""
-        return (self.webcam_width**2 + self.webcam_height**2) ** 0.5
+        return float((self.webcam_width**2 + self.webcam_height**2) ** 0.5)
 
 
 # ========================================================================================
 # ─────── MODEL ARCHITECTURE CONFIGURATION ──────────────────────────────
 # ========================================================================================
+
 
 @dataclass
 class ModelConfig:
@@ -260,6 +292,7 @@ class ModelConfig:
 # ========================================================================================
 # ─────── TRAINING CONFIGURATION ───────────────────────────────────────
 # ========================================================================================
+
 
 @dataclass
 class TrainingConfig:
@@ -302,7 +335,7 @@ class TrainingConfig:
 
     class_weight_power: float = 1.0
     """Smoothing exponent for class weights.
-    
+
     Values:
         - 0.5: smoother, less aggressive
         - 0.7: moderate
@@ -321,7 +354,7 @@ class TrainingConfig:
         - 0.5: sqrt inverse frequency
         - 1.0: full inverse frequency
     """
-    
+
     adapter_learning_rate: float = 1e-4
     adapter_hidden_dim: int = 128
 
@@ -371,13 +404,13 @@ class TrainingConfig:
         assert 0 <= self.label_smoothing < 1.0, "Label smoothing must be in [0, 1)"
         assert 0 < self.val_split < 1.0, "Validation split must be in (0, 1)"
         assert self.patience > 0, "Patience must be positive"
-        assert self.lr_scheduler in ("cosine", "step", "exponential"), \
-            f"Unknown scheduler: {self.lr_scheduler}"
+        assert self.lr_scheduler in ("cosine", "step", "exponential"), f"Unknown scheduler: {self.lr_scheduler}"
 
 
 # ========================================================================================
 # ─────── INFERENCE & PREDICTION CONFIGURATION ─────────────────────────
 # ========================================================================================
+
 
 @dataclass
 class InferenceConfig:
@@ -406,14 +439,14 @@ class InferenceConfig:
 
     similar_class_penalty: float = 0.08
     """Extra threshold penalty for easily-confused sign classes."""
-    
+
     # ── Out-of-Distribution (OOD) Rejection Thresholds ──
     ood_confidence_threshold: float = 0.40
     """Absolute minimum confidence required. If below, reject."""
-    
+
     ood_margin_threshold: float = 0.05
     """Minimum probability gap between Top-1 and Top-2. If smaller, prediction is too ambiguous."""
-    
+
     ood_entropy_threshold_ratio: float = 0.70
     """Multiplier for max possible entropy (log(N)). High entropy means model is blindly guessing."""
 
@@ -430,6 +463,7 @@ class InferenceConfig:
 # ─────── MOTION DETECTION & GATING CONFIGURATION ──────────────────────
 # ========================================================================================
 
+
 @dataclass
 class MotionConfig:
     """Hand motion detection and gating settings (resolution-independent)."""
@@ -440,7 +474,7 @@ class MotionConfig:
     # Motion threshold (normalized to frame diagonal)
     motion_threshold_normalized: float = 0.015
     """Motion threshold as fraction of frame diagonal.
-    
+
     For 640×480: diagonal ≈ 829 pixels → threshold ≈ 12.4 pixels
     For 1920×1080: diagonal ≈ 2203 pixels → threshold ≈ 33 pixels
     Auto-scales to different resolutions.
@@ -467,33 +501,31 @@ class MotionConfig:
 
     def get_motion_threshold_pixels(self, frame_width: int, frame_height: int) -> float:
         """Compute motion threshold in pixels for given frame resolution.
-        
+
         Args:
             frame_width: Frame width in pixels
             frame_height: Frame height in pixels
-            
+
         Returns:
             Motion threshold in pixels (resolution-independent)
         """
-        diagonal = (frame_width ** 2 + frame_height ** 2) ** 0.5
-        return self.motion_threshold_normalized * diagonal
+        diagonal = (frame_width**2 + frame_height**2) ** 0.5
+        return float(self.motion_threshold_normalized * diagonal)
 
     def validate(self) -> None:
         """Validate motion configuration."""
-        assert 0 < self.motion_threshold_normalized < 1.0, \
-            "Normalized motion threshold must be in (0, 1)"
+        assert 0 < self.motion_threshold_normalized < 1.0, "Normalized motion threshold must be in (0, 1)"
         assert 0 < self.motion_smoothing < 1.0, "Motion smoothing must be in (0, 1)"
-        assert 0 < self.idle_confidence_threshold < 1.0, \
-            "Idle threshold must be in (0, 1)"
+        assert 0 < self.idle_confidence_threshold < 1.0, "Idle threshold must be in (0, 1)"
         assert self.motion_boost_factor >= 0, "Motion boost must be non-negative"
         assert self.stability_boost_factor >= 0, "Stability boost must be non-negative"
-        assert 0 < self.dynamic_threshold_min < 1.0, \
-            "Dynamic threshold min must be in (0, 1)"
+        assert 0 < self.dynamic_threshold_min < 1.0, "Dynamic threshold min must be in (0, 1)"
 
 
 # ========================================================================================
 # ─────── HARDWARE & DEVICE CONFIGURATION ──────────────────────────────
 # ========================================================================================
+
 
 @dataclass
 class HardwareConfig:
@@ -526,6 +558,7 @@ class HardwareConfig:
 # ─────── WEBCAM CAPTURE CONFIGURATION ─────────────────────────────────
 # ========================================================================================
 
+
 @dataclass
 class WebcamConfig:
     """Real-time webcam capture settings."""
@@ -541,10 +574,11 @@ class WebcamConfig:
 # ─────── PHASE 1–7: ARCHITECTURAL IMPROVEMENTS CONFIGURATION ─────────
 # ========================================================================================
 
+
 @dataclass
 class ArchitectureImprovementsConfig:
     """Phase 1–7: Toggle switches and hyperparameters for architectural improvements.
-    
+
     These improvements are designed to be modular:
     - Each can be independently enabled/disabled
     - Graceful degradation if disabled
@@ -576,12 +610,12 @@ class ArchitectureImprovementsConfig:
     # ── PHASE 2: Learnable Frame Weighting ──
     use_frame_weighting: bool = True
     """Enable learnable frame importance weighting (PHASE 2).
-    
+
     Benefits:
     - Learn which frames are informative (onset/peak/offset)
     - Soft attention over temporal dimension
     - Minimal parameters (~1K extra)
-    
+
     Shape: (batch, seq_len, 1) sigmoid weights applied per frame
     """
 
@@ -602,12 +636,12 @@ class ArchitectureImprovementsConfig:
     # ── PHASE 5: Residual Connection ──
     use_residual_gru_skip: bool = True
     """Enable residual skip connection: input_proj → GRU output (PHASE 5).
-    
+
     Benefits:
     - Easier gradient flow through deep networks
     - Improved training stability
     - Better convergence
-    
+
     Only applied if dimensions match safely.
     """
 
@@ -630,10 +664,10 @@ class ArchitectureImprovementsConfig:
 
     use_residual_attention_skip: bool = True
     """Enable residual skip connection: gru_out.mean() → attention context (PHASE 9).
-    
+
     Stabilizes attention on landmark systems by mixing in temporal mean:
     context = attn_context + gru_out.mean(dim=1)
-    
+
     Benefits:
     - Prevents attention from diverging too far from raw temporal signal
     - Improves stability on high-variance landmark sequences
@@ -643,57 +677,57 @@ class ArchitectureImprovementsConfig:
     # ── PHASE 10: Lightweight Spatial GNN ──
     use_gnn: bool = True
     """Enable lightweight spatial GNN for hand skeleton topology (PHASE 10).
-    
+
     Adds a parallel GNN branch that processes MediaPipe landmark positions
     through graph convolutions based on the anatomical hand skeleton.
-    
+
     Benefits:
     - Explicit finger-joint connectivity modeling
     - Better handshape discrimination
     - Robustness to missing landmarks via message passing
     - Minimal parameter increase (<2K extra params)
-    
+
     Disable for: Backward compatibility, strict latency requirements
     """
-    
+
     gnn_hidden_dim: int = 16
     """Hidden dimension of GNN layers (PHASE 10)."""
-    
+
     gnn_num_layers: int = 2
     """Number of graph convolution layers (PHASE 10).
-    
+
     Recommended: 1-3 layers maximum. 2 layers provides good
     receptive field for hand skeleton (21 nodes, ~avg path length 3).
     """
-    
+
     gnn_output_dim: int = 8
 
     # Select GNN implementation: 'gcn' | 'gat' | 'mini_stgcn'
     gnn_type: str = "gcn"
     """Per-node output dimension after final GNN layer (PHASE 10).
-    
+
     After max-pooling over 21 nodes and 2 hands:
     Total per-frame output = gnn_output_dim * 2 = 16 dims
     """
-    
+
     gnn_dropout: float = 0.1
     """Dropout rate between GNN layers (PHASE 10)."""
-    
+
     gnn_use_residual: bool = True
     """Use residual connections in GNN layers (PHASE 10).
-    
+
     Only applied when input dim == output dim.
     Improves gradient flow in deeper GNN stacks.
     """
-    
+
     gnn_shared_weights: bool = True
     """Share GNN weights between left and right hands (PHASE 10).
-    
+
     Benefits:
     - Half the parameters
     - Hand-agnostic spatial understanding
     - Both hands benefit from each other's training signal
-    
+
     Disable for: Per-hand specialized processing
     """
 
@@ -704,10 +738,10 @@ class LiveInferenceConfig:
 
     use_tta: bool = False
     """Enable Test-Time Augmentation during LIVE inference (PHASE 3).
-    
+
     ✓ Disabled by default (better latency)
     ✓ Still enabled for offline evaluation/testing
-    
+
     Impact:
     - Disabled: ~8× faster (5 forward passes → 1)
     - Enabled: ~2 fps (very slow)
@@ -715,18 +749,18 @@ class LiveInferenceConfig:
 
     ensemble_size: int = 1
     """Number of models to load for LIVE inference (PHASE 3).
-    
+
     Options:
     - 1: Single model only (~1-2 fps)
     - 3: Balanced ensemble (2-3 fps, ~1-2% accuracy loss)
     - 5: Full ensemble (0.5-1 fps, best accuracy) [default old behavior]
-    
+
     Loads only first N fold models dynamically.
     """
 
     print_latency_stats: bool = True
     """Print detailed latency breakdown per prediction (PHASE 3).
-    
+
     Prints:
     - MediaPipe latency
     - Model latency
@@ -767,8 +801,7 @@ class LiveInferenceConfig:
     def validate(self) -> None:
         """Validate live inference configuration."""
         # Allow 2 for dynamic/live experimental configs while preserving common options
-        assert self.ensemble_size in (1, 2, 3, 5), \
-            f"ensemble_size must be 1, 2, 3, or 5, got {self.ensemble_size}"
+        assert self.ensemble_size in (1, 2, 3, 5), f"ensemble_size must be 1, 2, 3, or 5, got {self.ensemble_size}"
         assert self.adapter_training_interval > 0, "adapter_training_interval must be positive"
         assert self.adapter_train_min_samples > 0, "adapter_train_min_samples must be positive"
         assert self.adapter_min_saved_samples > 0, "adapter_min_saved_samples must be positive"
@@ -780,10 +813,8 @@ class LiveInferenceConfig:
         assert 0.0 <= self.temporal_decay_factor <= 1.0, "temporal_decay_factor must be in [0, 1]"
         assert self.momentum_window >= 3, "momentum_window must be at least 3"
         assert self.momentum_commit_count > 0, "momentum_commit_count must be positive"
-        assert self.momentum_commit_count <= self.momentum_window, \
-            "momentum_commit_count must be <= momentum_window"
-        assert 0.0 < self.momentum_min_avg_conf < 1.0, \
-            "momentum_min_avg_conf must be in (0, 1)"
+        assert self.momentum_commit_count <= self.momentum_window, "momentum_commit_count must be <= momentum_window"
+        assert 0.0 < self.momentum_min_avg_conf < 1.0, "momentum_min_avg_conf must be in (0, 1)"
 
     # Prediction momentum parameters for live inference (majority + confidence commit)
     momentum_window: int = 3
@@ -800,10 +831,11 @@ class LiveInferenceConfig:
 # ─────── UNIFIED CONFIGURATION CLASS ──────────────────────────────────
 # ========================================================================================
 
+
 @dataclass
 class Config:
     """Master configuration class integrating all subsystems.
-    
+
     Provides a single point of access for all pipeline parameters with
     automatic validation and computed dimension properties.
     """
@@ -829,7 +861,7 @@ class Config:
 
     def validate(self) -> None:
         """Validate all configuration subsystems and cross-module consistency.
-        
+
         Raises:
             AssertionError: If configuration is invalid or inconsistent.
         """
@@ -849,31 +881,35 @@ class Config:
         """Verify feature dimension consistency across all toggles."""
         # Ensure feature flags match final dimensions
         if self.spatial.use_face_relative:
-            assert self.frame_features.spatial_cfg.relative_frame_features_dim > 0, \
-                "USE_FACE_RELATIVE=True but relative features not computed"
+            assert (
+                self.frame_features.spatial_cfg.relative_frame_features_dim > 0
+            ), "USE_FACE_RELATIVE=True but relative features not computed"
         else:
-            assert self.frame_features.spatial_cfg.relative_frame_features_dim == 0, \
-                "USE_FACE_RELATIVE=False but relative features present"
+            assert (
+                self.frame_features.spatial_cfg.relative_frame_features_dim == 0
+            ), "USE_FACE_RELATIVE=False but relative features present"
 
         if self.spatial.use_spatial_distance:
-            assert self.frame_features.spatial_cfg.spatial_distance_dim_per_hand > 0, \
-                "USE_SPATIAL_DISTANCE=True but distance features not computed"
+            assert (
+                self.frame_features.spatial_cfg.spatial_distance_dim_per_hand > 0
+            ), "USE_SPATIAL_DISTANCE=True but distance features not computed"
         else:
-            assert self.frame_features.spatial_cfg.spatial_distance_dim_per_hand == 0, \
-                "USE_SPATIAL_DISTANCE=False but distance features present"
+            assert (
+                self.frame_features.spatial_cfg.spatial_distance_dim_per_hand == 0
+            ), "USE_SPATIAL_DISTANCE=False but distance features present"
 
         if self.frame_features.use_velocity:
-            assert self.frame_features.input_sequence_dim == self.frame_features.frame_features_dim * 2, \
-                "USE_VELOCITY=True but input dimension not doubled"
+            assert (
+                self.frame_features.input_sequence_dim == self.frame_features.frame_features_dim * 2
+            ), "USE_VELOCITY=True but input dimension not doubled"
         else:
-            assert self.frame_features.input_sequence_dim == self.frame_features.frame_features_dim, \
-                "USE_VELOCITY=False but input dimension not matching frame features"
+            assert (
+                self.frame_features.input_sequence_dim == self.frame_features.frame_features_dim
+            ), "USE_VELOCITY=False but input dimension not matching frame features"
 
         # Sanity checks on computed dimensions
-        assert self.frame_features.frame_features_dim > 0, \
-            "Frame features dimension is zero (invalid configuration)"
-        assert self.frame_features.input_sequence_dim > 0, \
-            "Input sequence dimension is zero (invalid configuration)"
+        assert self.frame_features.frame_features_dim > 0, "Frame features dimension is zero (invalid configuration)"
+        assert self.frame_features.input_sequence_dim > 0, "Input sequence dimension is zero (invalid configuration)"
 
         if self.debug:
             print("[Config] ✓ Feature dimension consistency validated")
@@ -881,7 +917,7 @@ class Config:
     def _validate_architecture_consistency(self) -> None:
         """Validate architectural improvement configuration consistency (PHASE 1–7)."""
         arch = self.arch_improvements
-        
+
         # Validate conv frontend config
         if arch.use_conv_frontend:
             assert 0 < arch.conv_frontend_out_channels, "conv_frontend_out_channels must be positive"
@@ -892,33 +928,35 @@ class Config:
         assert isinstance(arch.use_depthwise_temporal, bool), "use_depthwise_temporal must be boolean"
         assert isinstance(arch.use_residual_conv, bool), "use_residual_conv must be boolean"
         assert isinstance(arch.use_groupnorm, bool), "use_groupnorm must be boolean"
-        
+
         # Validate dropout rates
         assert 0 <= arch.gru_dropout < 1.0, "gru_dropout must be in [0, 1)"
         assert 0 <= arch.fc_dropout < 1.0, "fc_dropout must be in [0, 1)"
-        
+
         # Validate frame weighting
         if arch.use_frame_weighting:
-            assert arch.frame_weight_init in ("uniform", "ones"), \
-                f"frame_weight_init must be 'uniform' or 'ones', got {arch.frame_weight_init}"
-        
+            assert arch.frame_weight_init in (
+                "uniform",
+                "ones",
+            ), f"frame_weight_init must be 'uniform' or 'ones', got {arch.frame_weight_init}"
+
         if self.debug:
             print("[Config] ✓ Architecture improvements consistency validated")
 
     def get_motion_threshold_pixels(self) -> float:
         """Convenience method to get motion threshold in pixels."""
         return self.motion.get_motion_threshold_pixels(
-            self.preprocessing.webcam_width,
-            self.preprocessing.webcam_height
+            self.preprocessing.webcam_width, self.preprocessing.webcam_height
         )
 
     def compute_config_hash(self) -> str:
         """Compute SHA256 hash of configuration for reproducibility tracking.
-        
+
         Returns:
             Hex string of config hash (useful for experiment tracking).
         """
         import json
+
         # Create a serializable dict of key parameters
         config_dict = {
             "version": self.version,
@@ -950,7 +988,7 @@ class Config:
 
     def summary(self) -> str:
         """Generate a human-readable summary of key configuration parameters.
-        
+
         Returns:
             Formatted string with dimension breakdown and key settings.
         """
@@ -1029,12 +1067,12 @@ class Config:
 # ─────── MODULE-LEVEL SINGLETON & INITIALIZATION ──────────────────────
 # ========================================================================================
 
-_config_instance: Optional[Config] = None
+_config_instance: Config | None = None
 
 
 def get_config() -> Config:
     """Get or create the global configuration instance (singleton pattern).
-    
+
     Returns:
         Config: Validated configuration object.
     """

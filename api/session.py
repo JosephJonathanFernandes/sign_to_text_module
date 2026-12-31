@@ -10,14 +10,15 @@ Each WebSocket connection owns one InferenceSession that holds:
 Sessions are keyed by UUID hex strings, never by WebSocket object IDs.
 """
 
-import uuid
 import time
-import numpy as np
+import uuid
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from src.inference.temporal_postprocessor import TemporalPostProcessor
+import numpy as np
+
 from src.inference.sentence_builder import SentenceBuilder
+from src.inference.temporal_postprocessor import TemporalPostProcessor
 
 if TYPE_CHECKING:
     from api.emergency import EmergencyConfig, EmergencySessionState
@@ -38,6 +39,7 @@ class InferenceSession:
         write_idx:       Current index to write to in the circular buffer
         frames_received: Total frames received
     """
+
     session_id: str
     buffer: np.ndarray
     postprocessor: TemporalPostProcessor
@@ -49,8 +51,8 @@ class InferenceSession:
     idle_frames: int = 0
     pending_count: int = 0
     # Frame-to-frame landmark jump detection
-    prev_frame: np.ndarray = field(default=None)      # Raw coords of last accepted frame
-    landmark_jump_count: int = 0                       # Consecutive high-jump frames seen
+    prev_frame: np.ndarray = field(default=None)  # Raw coords of last accepted frame
+    landmark_jump_count: int = 0  # Consecutive high-jump frames seen
 
     def reset(self) -> None:
         """
@@ -84,12 +86,13 @@ class InferenceSession:
             return None
         if self.write_idx == 0:
             return self.buffer
-        return np.concatenate((self.buffer[self.write_idx:], self.buffer[:self.write_idx]))
+        return np.concatenate((self.buffer[self.write_idx :], self.buffer[: self.write_idx]))
 
 
 # ─────────────────────────────────────────────
 # Factory helpers
 # ─────────────────────────────────────────────
+
 
 def _make_postprocessor() -> TemporalPostProcessor:
     """Create a TemporalPostProcessor with production-tuned parameters."""
@@ -127,6 +130,7 @@ def create_session(num_frames: int, input_size: int, emergency_config: "Emergenc
         InferenceSession ready for use.
     """
     from api.emergency import EmergencyConfig, EmergencySessionState
+
     cfg = emergency_config or EmergencyConfig.from_config()
     sid = uuid.uuid4().hex
     return InferenceSession(

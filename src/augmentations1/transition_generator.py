@@ -1,5 +1,7 @@
 import random
+
 import numpy as np
+
 
 def create_transition_sample(signA, signB):
     """
@@ -24,22 +26,23 @@ def create_transition_sample(signA, signB):
 
     partA = signA[-10:].copy()
     partB = signB[:10].copy()
-    
+
     transition = np.concatenate([partA, partB], axis=0)
-    
+
     # Optional interpolation/crossfade over 5 frames at the boundary
     # The boundary is at index 10 (frames 9 and 10)
     # We will blend frames 8, 9, 10, 11, 12 using a linear alpha
     alpha = np.linspace(0, 1, 5).reshape(-1, 1)
-    
+
     # Take 5 frames from A and 5 frames from B for the blending region
     fade_A = signA[-5:]
     fade_B = signB[:5]
-    
+
     blended = (1 - alpha) * fade_A + alpha * fade_B
     transition[8:13] = blended
-    
+
     return transition
+
 
 def generate_transition_dataset(dataset, allowed_indices=None, samples_per_class=None):
     """
@@ -62,8 +65,8 @@ def generate_transition_dataset(dataset, allowed_indices=None, samples_per_class
     reject_idx = dataset.class_to_idx.get("__reject__", num_classes)
     transitions = []
 
-    use_hdf5 = getattr(dataset, 'use_hdf5', False)
-    num_hdf5 = getattr(dataset, 'num_hdf5_samples', 0) if use_hdf5 else 0
+    use_hdf5 = getattr(dataset, "use_hdf5", False)
+    num_hdf5 = getattr(dataset, "num_hdf5_samples", 0) if use_hdf5 else 0
     allowed_set = set(int(i) for i in allowed_indices) if allowed_indices is not None else None
 
     if use_hdf5:

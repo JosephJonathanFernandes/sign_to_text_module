@@ -214,7 +214,7 @@ class ONNXModelWrapper:
         expected_prox_shape = None
         try:
             for i in sess_inputs:
-                if 'proximity' in i.name.lower():
+                if "proximity" in i.name.lower():
                     expected_prox_shape = i.shape
                     break
             if expected_prox_shape is None and len(sess_inputs) > 1:
@@ -261,7 +261,12 @@ class ONNXModelWrapper:
                         proximity = np.expand_dims(proximity, axis=0)
 
                     # If proximity batch-size 1 but input has larger batch, broadcast
-                    if proximity.ndim == 2 and input_seq.ndim >= 3 and proximity.shape[0] == 1 and input_seq.shape[0] > 1:
+                    if (
+                        proximity.ndim == 2
+                        and input_seq.ndim >= 3
+                        and proximity.shape[0] == 1
+                        and input_seq.shape[0] > 1
+                    ):
                         proximity = np.repeat(proximity, input_seq.shape[0], axis=0)
 
             # If session expects 3D proximity (batch, seq, feat) but we have 2D, expand trailing dim
@@ -274,7 +279,9 @@ class ONNXModelWrapper:
         except Exception:
             pass
 
-        logger.info(f"ONNX expected_inputs={expected}; passing input_seq.shape={getattr(input_seq, 'shape', None)}, proximity.shape={getattr(proximity, 'shape', None)}; expected_prox_shape={expected_prox_shape}")
+        logger.info(
+            f"ONNX expected_inputs={expected}; passing input_seq.shape={getattr(input_seq, 'shape', None)}, proximity.shape={getattr(proximity, 'shape', None)}; expected_prox_shape={expected_prox_shape}"
+        )
 
         inputs = {
             "input_seq": input_seq,
@@ -286,6 +293,7 @@ class ONNXModelWrapper:
             logits = output[0].astype(np.float32)
 
             from scipy.special import softmax
+
             probs = softmax(logits, axis=-1).astype(np.float32)
             return probs
         except Exception as e:
