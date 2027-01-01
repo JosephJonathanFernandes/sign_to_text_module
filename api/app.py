@@ -170,13 +170,17 @@ async def lifespan(app: FastAPI):
             logger.warning(f"Could not load classes from {meta_path}: {e}")
 
     # Fallback to processed dir
-    if not classes:
+    if not classes and _os.path.exists(cfg.paths.processed_dir):
         classes = sorted(
             [
                 d
                 for d in _os.listdir(cfg.paths.processed_dir)
                 if _os.path.isdir(_os.path.join(cfg.paths.processed_dir, d))
             ]
+        )
+    if not classes:
+        raise RuntimeError(
+            f"Could not load class names from {meta_path} or {cfg.paths.processed_dir}."
         )
     num_classes = len(classes)
 

@@ -161,6 +161,7 @@ markers = [
   "api: API endpoint tests (uses TestClient — no server needed)",
   "e2e: End-to-end tests (requires full environment)",
   "hdf5: Tests that require assets/dataset.h5 to be present",
+  "model_required: Tests that require gitignored models/model.pth or models/model*.onnx",
 ]
 addopts = "-v --tb=short -ra"
 
