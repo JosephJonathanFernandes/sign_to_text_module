@@ -204,4 +204,6 @@ jobs:
           gh release download v2.0.1 --repo ${{ github.repository }} --pattern "model*" --dir models
 
       - name: Run model-required quantization & latency tests
+        env:
+          CI_REQUIRE_INT8: "1"
         run: pytest tests/unit/test_quantization_parity.py tests/api/test_endpoints.py -m model_required -v --tb=short

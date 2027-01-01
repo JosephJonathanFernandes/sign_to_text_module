@@ -69,11 +69,17 @@ class TestQuantizationParity:
         """Top-1 class must agree between PyTorch and INT8 on ≥ 90% of inputs."""
         pt_model, int8_model, sequences = models_and_inputs
         if getattr(int8_model, "model_type", None) != "onnx":
-            pytest.skip("ONNX INT8 not available")
+            msg = "ONNX INT8 not available (fell back to PyTorch)"
+            if os.environ.get("CI_REQUIRE_INT8") == "1":
+                pytest.fail(msg)
+            pytest.skip(msg)
 
         session = getattr(int8_model.model, "session", None)
         if session is None:
-            pytest.skip("ONNX INT8 session unavailable (fell back to PyTorch)")
+            msg = "ONNX INT8 session unavailable (fell back to PyTorch)"
+            if os.environ.get("CI_REQUIRE_INT8") == "1":
+                pytest.fail(msg)
+            pytest.skip(msg)
         agreements = 0
         for seq in sequences:
             seq_pt = torch.from_numpy(seq[np.newaxis])  # (1, 20, 506)
@@ -100,11 +106,17 @@ class TestQuantizationParity:
         """95th-percentile prob deviation between FP32 and INT8 must be < 0.05 on structured seqs."""
         pt_model, int8_model, sequences = models_and_inputs
         if getattr(int8_model, "model_type", None) != "onnx":
-            pytest.skip("ONNX INT8 not available")
+            msg = "ONNX INT8 not available (fell back to PyTorch)"
+            if os.environ.get("CI_REQUIRE_INT8") == "1":
+                pytest.fail(msg)
+            pytest.skip(msg)
 
         session = getattr(int8_model.model, "session", None)
         if session is None:
-            pytest.skip("ONNX INT8 session unavailable (fell back to PyTorch)")
+            msg = "ONNX INT8 session unavailable (fell back to PyTorch)"
+            if os.environ.get("CI_REQUIRE_INT8") == "1":
+                pytest.fail(msg)
+            pytest.skip(msg)
         devs = []
         for seq in sequences:
             seq_pt = torch.from_numpy(seq[np.newaxis])

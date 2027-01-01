@@ -25,3 +25,5 @@ scipy>=1.11.0
 
 # Progress bars
 tqdm>=4.65.0
+
+# Minimum onnxruntime>=1.24.1 required for optional model_int8.onnx (ConvInteger(10)); default FP32 model.onnx works on >=1.23.2

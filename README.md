@@ -27,8 +27,8 @@ gh release download v2.0.1 --repo JosephJonathanFernandes/sign_to_text_module --
 
 | Artifact | Size | SHA-256 |
 | --- | ---: | :--- |
-| `models/model.onnx` *(default FP32)* | `1.47 MB` | `198662E9B80D2E7F1F47B7E24828EF742F78A5C09C1D06FB6699740F224D386B` |
-| `models/model_int8.onnx` *(optional INT8 size variant)* | `1.04 MB` | `B4CE8A47B27821EC8CE7F2C00ADE143B524AED9A5D22D6344DAF675D56E98041` |
+| `models/model.onnx` *(default FP32; `onnxruntime>=1.23.2`)* | `1.47 MB` | `198662E9B80D2E7F1F47B7E24828EF742F78A5C09C1D06FB6699740F224D386B` |
+| `models/model_int8.onnx` *(optional INT8 size variant; requires `onnxruntime>=1.24.1`)* | `1.04 MB` | `B4CE8A47B27821EC8CE7F2C00ADE143B524AED9A5D22D6344DAF675D56E98041` |
 | `models/model_weights_only.pth` *(inference-only `state_dict`, optional)* | `1.49 MB` | `ABC99F39F46B34D425A194840D879F9C1803CD3BA825A82E5B6138F8C342F8BD` |
 | `models/model.pth` *(full checkpoint w/ AdamW state, optional)* | `4.40 MB` | `E366BDBAB8DA63DFE82A6540EDB3D5C9B8C027F7726C2E5B20A3DDD112B488DA` |
 

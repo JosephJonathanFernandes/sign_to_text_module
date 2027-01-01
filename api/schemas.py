@@ -21,6 +21,7 @@ class HealthResponse(BaseModel):
     status: str
     schema_version: str = "1.0"
     model_loaded: bool
+    backend: str = "unknown"  # e.g. "onnx-fp32", "onnx-int8", "pytorch-fallback"
     num_classes: int
     sequence_length: int  # NUM_FRAMES — read from config
     feature_dimension: int  # INPUT_SIZE — read from config
