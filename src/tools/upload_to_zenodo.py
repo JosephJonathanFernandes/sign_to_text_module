@@ -12,7 +12,7 @@ TOKEN = "REDACTED"
 DEPOSITION_ID = "23004815"
 
 # Path to the large dataset file
-FILE_PATH = r"C:\Users\Joseph\Desktop\projects\sign_to_text\assets\dataset_consolidated.h5"
+FILE_PATH = r"assets\dataset_consolidated.h5"
 # ==========================================
 
 

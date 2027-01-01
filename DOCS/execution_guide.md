@@ -287,7 +287,7 @@ python main.py --preprocess
 
 **Step 2:** Ensure you are in the project root directory.
 ```powershell
-cd C:\Users\Joseph\Desktop\projects\sign_to_text
+cd .
 ```
 
 **Step 3:** Run the continuous training script directly. (The dataset augmentations like `boundary_noise.py` and `transition_generator.py` are loaded dynamically by the `ContinuousDataset` loader during execution).
