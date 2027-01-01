@@ -54,11 +54,17 @@ def _make_structured_sequences(n: int = 20, num_frames: int = 20, feat_dim: int 
 def models_and_inputs():
     """Load both PyTorch and ONNX INT8 models with structured test sequences."""
     from src.inference.onnx_ensemble import EnsembleModel, load_onnx_model
+    from src.training.model import SignLanguageGRU
     from src.utils.quantization_utils import load_model_artifact
 
-    pt_raw, _, _, _, _ = load_model_artifact("models/model.pth", map_location="cpu")
+    if os.path.exists("models/model_weights_only.pth"):
+        pt_raw = SignLanguageGRU(num_classes=301)
+        pt_raw.load_state_dict(torch.load("models/model_weights_only.pth", map_location="cpu", weights_only=True))
+        pt_raw.eval()
+    else:
+        pt_raw, _, _, _, _ = load_model_artifact("models/model.pth", map_location="cpu")
     pt_model = EnsembleModel(pt_raw, model_type="pytorch", name="PyTorch_FP32")
-    int8_model = load_onnx_model("models/model_int8.onnx", pytorch_fallback_path="models/model.pth", device="cpu")
+    int8_model = load_onnx_model("models/model_int8.onnx", pytorch_fallback_path=None, device="cpu")
 
     sequences = _make_structured_sequences(n=20)
     return pt_model, int8_model, sequences
