@@ -166,13 +166,14 @@ def test_clean_checkout_startup_health_and_predict():
     """Verify API starts with only models/model.onnx + model_metadata.json (no assets/processed)."""
     import numpy as np
     from fastapi.testclient import TestClient
+
     from api.app import app
 
     with TestClient(app) as client:
         h = client.get("/health")
         assert h.status_code == 200
         seq = np.zeros((20, 506), dtype=float).tolist()
-        p = client.post("/predict", json={"features": seq})
+        p = client.post("/predict", json={"sequence": seq})
         assert p.status_code == 200
         body = p.json()
         assert "prediction" in body and "confidence" in body

@@ -91,7 +91,9 @@ class TestQuantizationParity:
             rate >= MIN_TOP1_AGREEMENT_RATE
         ), f"Top-1 agreement rate {rate:.2%} < {MIN_TOP1_AGREEMENT_RATE:.0%} threshold"
 
-    @pytest.mark.skipif(not os.path.exists("assets/dataset.h5"), reason="Requires real held-out sequences in assets/dataset.h5")
+    @pytest.mark.skipif(
+        not os.path.exists("assets/dataset.h5"), reason="Requires real held-out sequences in assets/dataset.h5"
+    )
     def test_max_prob_deviation_on_structured_inputs(self, models_and_inputs):
         """95th-percentile prob deviation between FP32 and INT8 must be < 0.05 on structured seqs."""
         pt_model, int8_model, sequences = models_and_inputs

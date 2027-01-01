@@ -179,9 +179,7 @@ async def lifespan(app: FastAPI):
             ]
         )
     if not classes:
-        raise RuntimeError(
-            f"Could not load class names from {meta_path} or {cfg.paths.processed_dir}."
-        )
+        raise RuntimeError(f"Could not load class names from {meta_path} or {cfg.paths.processed_dir}.")
     num_classes = len(classes)
 
     # ── Warmup inference ──────────────────────────────────────────────────────
