@@ -89,6 +89,9 @@ def load_onnx_model(
             fallback_to_pytorch=True,
             enable_profiling=False,
         )
+        if getattr(wrapper, "session", None) is None:
+            logger.warning(f"ONNX session unavailable for {onnx_path}; falling back to pytorch-fallback backend")
+            return EnsembleModel(wrapper, model_type="pytorch", name=os.path.basename(onnx_path))
         return EnsembleModel(wrapper, model_type="onnx", name=os.path.basename(onnx_path))
     except Exception as e:
         logger.error(f"Failed to load ONNX model {onnx_path}: {str(e)}")

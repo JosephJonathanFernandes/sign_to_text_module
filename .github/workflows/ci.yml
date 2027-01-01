@@ -5,6 +5,7 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,7 +21,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: "3.12"
           cache: "pip"
 
       - name: Install linting tools
@@ -61,7 +62,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: "3.12"
           cache: "pip"
 
       - name: Install bandit
@@ -80,7 +81,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: "3.12"
           cache: "pip"
 
       - name: Install core dependencies
@@ -120,7 +121,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: "3.12"
           cache: "pip"
 
       - name: Install dependencies
@@ -158,7 +159,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: "3.12"
           cache: "pip"
 
       - name: Install core dependencies
@@ -176,3 +177,33 @@ jobs:
       - name: Run repository verification
         run: python scripts/verify_repo.py
         continue-on-error: true  # May fail if optional imports (mediapipe) not installed in CI
+
+  model-tests:
+    name: Model-Required Tests (Release v2.0.1)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          pip install numpy scipy tqdm h5py fastapi pydantic httpx httpx2 psutil scikit-learn onnxruntime onnx pytest
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Download v2.0.1 release weights
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p models
+          gh release download v2.0.1 --repo ${{ github.repository }} --pattern "model*" --dir models
+
+      - name: Run model-required quantization & latency tests
+        env:
+          CI_REQUIRE_INT8: "1"
+        run: pytest tests/unit/test_quantization_parity.py tests/api/test_endpoints.py -m model_required -v --tb=short

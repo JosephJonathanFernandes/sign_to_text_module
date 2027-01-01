@@ -159,3 +159,45 @@ class TestSchemas:
 
         resp = ValidateFeaturesResponse(valid=True, mae=0.0, dimension_check=True, range_check=True, errors=[])
         assert resp.valid is True
+
+
+@pytest.mark.model_required
+def test_clean_checkout_startup_health_and_predict():
+    """Verify API starts with only models/model.onnx + model_metadata.json (no assets/processed)."""
+    import numpy as np
+    from fastapi.testclient import TestClient
+
+    from api.app import app
+
+    with TestClient(app) as client:
+        h = client.get("/health")
+        assert h.status_code == 200
+        seq = np.zeros((20, 506), dtype=float).tolist()
+        p = client.post("/predict", json={"sequence": seq})
+        assert p.status_code == 200
+        body = p.json()
+        assert "predicted_word" in body and "confidence" in body
+
+
+@pytest.mark.model_required
+def test_real_sign_samples_predict_correctly():
+    """Verify API predicts 5 non-duplicate held-out sign sequences with confidence >= 0.70."""
+    from pathlib import Path
+
+    import numpy as np
+    from fastapi.testclient import TestClient
+
+    from api.app import app
+
+    fixture = Path(__file__).resolve().parents[1] / "fixtures" / "real_sign_samples.npz"
+    data = np.load(fixture)
+    sequences = data["sequences"].astype(float)
+    expected = [str(c) for c in data["class_names"]]
+
+    with TestClient(app) as client:
+        for seq, exp in zip(sequences, expected):
+            resp = client.post("/predict", json={"sequence": seq.tolist()})
+            assert resp.status_code == 200
+            body = resp.json()
+            assert body["predicted_word"].lower() == exp.lower(), f"expected {exp}, got {body}"
+            assert body["confidence"] >= 0.70, f"low confidence for {exp}: {body}"

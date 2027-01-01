@@ -170,7 +170,7 @@ async def lifespan(app: FastAPI):
             logger.warning(f"Could not load classes from {meta_path}: {e}")
 
     # Fallback to processed dir
-    if not classes:
+    if not classes and _os.path.exists(cfg.paths.processed_dir):
         classes = sorted(
             [
                 d
@@ -178,6 +178,8 @@ async def lifespan(app: FastAPI):
                 if _os.path.isdir(_os.path.join(cfg.paths.processed_dir, d))
             ]
         )
+    if not classes:
+        raise RuntimeError(f"Could not load class names from {meta_path} or {cfg.paths.processed_dir}.")
     num_classes = len(classes)
 
     # ── Warmup inference ──────────────────────────────────────────────────────
@@ -289,10 +291,21 @@ async def health() -> HealthResponse:
     Returns config-derived dimensions so the frontend can self-configure
     without hardcoding sequence_length or feature_dimension.
     """
+    models_list = getattr(app.state, "models", [])
+    backend = "unknown"
+    if models_list:
+        m0 = models_list[0]
+        mtype = getattr(m0, "model_type", "unknown")
+        mname = getattr(m0, "name", "").lower()
+        if mtype == "onnx":
+            backend = "onnx-int8" if "int8" in mname else "onnx-fp32"
+        elif mtype == "pytorch":
+            backend = "pytorch-fallback"
     return HealthResponse(
         status="healthy",
         schema_version="1.0",
         model_loaded=getattr(app.state, "model_loaded", False),
+        backend=backend,
         num_classes=getattr(app.state, "num_classes", 0),
         sequence_length=NUM_FRAMES,
         feature_dimension=INPUT_SIZE,
