@@ -193,7 +193,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install numpy scipy tqdm h5py fastapi pydantic httpx httpx2 onnxruntime onnx pytest
+          pip install numpy scipy tqdm h5py fastapi pydantic httpx httpx2 psutil scikit-learn onnxruntime onnx pytest
           pip install torch --index-url https://download.pytorch.org/whl/cpu
 
       - name: Download v2.0.1 release weights
