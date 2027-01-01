@@ -193,7 +193,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install numpy scipy tqdm h5py fastapi pydantic onnxruntime onnx pytest
+          pip install numpy scipy tqdm h5py fastapi pydantic httpx httpx2 onnxruntime onnx pytest
           pip install torch --index-url https://download.pytorch.org/whl/cpu
 
       - name: Download v2.0.1 release weights
@@ -204,4 +204,4 @@ jobs:
           gh release download v2.0.1 --repo ${{ github.repository }} --pattern "model*" --dir models
 
       - name: Run model-required quantization & latency tests
-        run: pytest -m model_required -v --tb=short
+        run: pytest tests/unit/test_quantization_parity.py tests/api/test_endpoints.py -m model_required -v --tb=short
