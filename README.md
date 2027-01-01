@@ -37,7 +37,7 @@ gh release download v2.0.1 --repo JosephJonathanFernandes/sign_to_text_module --
 - **300-Sign Vocabulary:** Supports classification across **300 distinct Indian Sign Language gestures** (`93,915` files on disk: `45,673` original recorded clips plus `48,242` offline-augmented copies with `_aug`/`_merge`/`_mrg` suffixes; `93,798` loaded after filtering, `117` skipped).
 - **Ultra Low-Latency Inference:** Real-time CPU inference (**`2.37 ms` p50** ONNX FP32 auto / **`1.66 ms` p50** 1-thread; **`2.96 ms` p50** ONNX INT8 vs **`14.61 ms` p50** PyTorch eager mode on Intel Core i5-1235U).
 - **Temporal & Spatial Modeling:** Combines Graph Neural Networks (GNN) for spatial hand dynamics and Bidirectional GRUs for temporal sequence modeling.
-- **Robust Feature Extraction:** 253-dimension feature vector capturing relative face-hand proximity and normalized joint coordinates.
+- **Robust Feature Extraction:** `253`-dimension per-frame spatial/position vector (`126` raw hand landmarks + `126` face-relative spatial features + `1` hand-face proximity) paired with `253` frame-to-frame velocity (`dx/dt`) features, forming the **`506`-dimension** input (`20 × 506` sequence) expected by `SignLanguageGRU` and `/predict`.
 - **WebSocket Streaming:** Native continuous sign-to-text API for seamless frontend integration, heavily stress-tested for concurrency and flood-protection.
 - **Optimized Data Pipeline:** HDF5-backed dataset storage yielding a 5.4× faster epoch execution and 391× faster initialization compared to legacy `.npy` filesystems.
 
@@ -73,7 +73,7 @@ The system is composed of four main layers:
 | **Dataset initialization:** | `71.14 s → 0.18 s` (≈391× improvement via HDF5; legacy i7 11th Gen, not re-measured) |
 | **Epoch execution time:** | `98.58 s → 18.28 s` (≈5.4× improvement via HDF5; legacy i7 11th Gen, not re-measured) |
 
-> **Reject-class weakness:** Because `__reject__` argmax recall is only `1.62%`–`1.89%`, the raw classifier rarely predicts `__reject__` on non-sign clips—a weakness for real-time streaming where most frames are non-signs. In `/ws/translate`, `WS_REJECT_CONF_THRESHOLD=0.70` mitigates this at runtime: on the held-out set (`n=28,139`), rejecting predictions with `max_prob < 0.70` raises reject recall to **`71.21%`** (`836/1,174`) at **`46.04%`** reject precision (`836/1,816`), at a cost of **`3.63%`** valid signs wrongly rejected (`980/26,965`).
+> **Reject-class weakness:** Because `__reject__` argmax recall is only `1.62%`–`1.89%`, the raw classifier rarely predicts `__reject__` on non-sign clips—a weakness for real-time streaming where most frames are non-signs. In `/ws/translate`, `WS_REJECT_CONF_THRESHOLD=0.70` mitigates this at runtime: on the held-out set (`n=28,139`), rejecting predictions with `max_prob < 0.70` raises reject recall to **`71.21%`** (`836/1,174`) at **`46.04%`** reject precision (`836/1,816`), at a cost of **`3.63%`** valid signs wrongly rejected (`980/26,965`). Threshold `0.70` was selected on this same held-out split (`audit_icmai/reject_threshold_heldout.json`), so these numbers are optimistic. Reject behavior on real idle webcam streams has not been measured.
 
 ---
 

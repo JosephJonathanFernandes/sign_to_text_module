@@ -177,3 +177,27 @@ def test_clean_checkout_startup_health_and_predict():
         assert p.status_code == 200
         body = p.json()
         assert "prediction" in body and "confidence" in body
+
+
+@pytest.mark.model_required
+def test_real_sign_samples_predict_correctly():
+    """Verify API predicts 5 non-duplicate held-out sign sequences with confidence >= 0.70."""
+    from pathlib import Path
+
+    import numpy as np
+    from fastapi.testclient import TestClient
+
+    from api.app import app
+
+    fixture = Path(__file__).resolve().parents[1] / "fixtures" / "real_sign_samples.npz"
+    data = np.load(fixture)
+    sequences = data["sequences"].astype(float)
+    expected = [str(c) for c in data["class_names"]]
+
+    with TestClient(app) as client:
+        for seq, exp in zip(sequences, expected):
+            resp = client.post("/predict", json={"sequence": seq.tolist()})
+            assert resp.status_code == 200
+            body = resp.json()
+            assert body["predicted_word"] == exp, f"expected {exp}, got {body}"
+            assert body["confidence"] >= 0.70, f"low confidence for {exp}: {body}"
