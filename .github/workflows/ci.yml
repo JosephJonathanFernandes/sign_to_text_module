@@ -179,7 +179,7 @@ jobs:
         continue-on-error: true  # May fail if optional imports (mediapipe) not installed in CI
 
   model-tests:
-    name: Model-Required Tests (Release v2.0.1)
+    name: Model-Required Tests (Release v2.0.2)
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch'
     steps:
@@ -196,12 +196,12 @@ jobs:
           pip install numpy scipy tqdm h5py fastapi pydantic httpx httpx2 psutil scikit-learn onnxruntime onnx pytest
           pip install torch --index-url https://download.pytorch.org/whl/cpu
 
-      - name: Download v2.0.1 release weights
+      - name: Download v2.0.2 release weights
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p models
-          gh release download v2.0.1 --repo ${{ github.repository }} --pattern "model*" --dir models
+          gh release download v2.0.2 --repo ${{ github.repository }} --pattern "model*" --dir models
 
       - name: Run model-required quantization & latency tests
         env:
