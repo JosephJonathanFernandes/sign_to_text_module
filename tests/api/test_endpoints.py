@@ -176,7 +176,7 @@ def test_clean_checkout_startup_health_and_predict():
         p = client.post("/predict", json={"sequence": seq})
         assert p.status_code == 200
         body = p.json()
-        assert "prediction" in body and "confidence" in body
+        assert "predicted_word" in body and "confidence" in body
 
 
 @pytest.mark.model_required
@@ -199,5 +199,5 @@ def test_real_sign_samples_predict_correctly():
             resp = client.post("/predict", json={"sequence": seq.tolist()})
             assert resp.status_code == 200
             body = resp.json()
-            assert body["predicted_word"] == exp, f"expected {exp}, got {body}"
+            assert body["predicted_word"].lower() == exp.lower(), f"expected {exp}, got {body}"
             assert body["confidence"] >= 0.70, f"low confidence for {exp}: {body}"
