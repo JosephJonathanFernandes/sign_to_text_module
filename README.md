@@ -24,6 +24,7 @@ This repository is the real-time isolated sign recognition service within the **
 | Audio-to-Sign Avatar | [`Audio-Speech-To-Sign-Language-Converter`](https://github.com/JosephJonathanFernandes/Audio-Speech-To-Sign-Language-Converter) | Improved fork (with PR to upstream) used for initial-phase avatar rendering |
 | Early Sign-to-Text Prototype | [`Sign_language_detector`](https://github.com/JosephJonathanFernandes/Sign_language_detector) | Friend's repository used for initial project-idea prototyping |
 | Translation Inspiration | [`translate`](https://github.com/JosephJonathanFernandes/translate/tree/master) | Reference/inspiration repository for translation workflow |
+| Quiz & Leaderboard Prototype | [`Quiz_module`](https://github.com/JosephJonathanFernandes/Quiz_module) | Initial Redis-backed quiz module and leaderboard prototype |
 
 ### Download Pretrained Checkpoints
 
