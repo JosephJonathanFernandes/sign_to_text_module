@@ -4,6 +4,7 @@
 [![Test Coverage](https://img.shields.io/badge/coverage-84%25-brightgreen.svg)]()
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue.svg)]()
 [![License](https://img.shields.io/badge/license-MIT-green.svg)]()
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25888902.svg)](https://doi.org/10.5281/zenodo.25888902)
 
 A real-time Indian Sign Language (ISL) recognition system. This module extracts 3D skeletal landmarks from video using Google MediaPipe and classifies continuous gestures using a hybrid BiGRU + Spatial GNN deep learning architecture.
 

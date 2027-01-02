@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "ISL Sign-to-Text System (Vāksetu Sign-to-Text Module)"
+authors:
+  - family-names: "Fernandes"
+    given-names: "Joseph Jonathan"
+version: "2.0.3"
+doi: "10.5281/zenodo.25888902"
+url: "https://github.com/JosephJonathanFernandes/sign_to_text_module"
+license: "MIT"
