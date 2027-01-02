@@ -20,11 +20,33 @@ This repository is the real-time isolated sign recognition service within the **
 | Combined System (Sem 8 Viva, Aug 2026) | [`vaksetu`](https://github.com/JosephJonathanFernandes/vaksetu) | Full combined Vāksetu platform presented at the Semester 8 viva |
 | Initial Prototype (Sem 7 Viva, Jan 2026) | [`Vak-Setu`](https://github.com/JosephJonathanFernandes/Vak-Setu) | Semester 7 initial prototyping repository |
 | FYP Documentation & Integrated Stack | [`FYP_DOCS`](https://github.com/JosephJonathanFernandes/FYP_DOCS) | Semester 7–8 reports, viva materials, and integrated Next.js / CTC snapshot |
+
+<details>
+<summary>Related Prototypes & Inspirations</summary>
+
+| Component | Repository | Role |
+| --- | --- | --- |
 | CTC GPU Prototype | [`CTC_Approach`](https://github.com/JosephJonathanFernandes/CTC_Approach) | Continuous CTC-based GPU recognition prototype |
+| Quiz & Leaderboard Prototype | [`Quiz_module`](https://github.com/JosephJonathanFernandes/Quiz_module) | Initial Redis-backed quiz module and leaderboard prototype |
 | Audio-to-Sign Avatar | [`Audio-Speech-To-Sign-Language-Converter`](https://github.com/JosephJonathanFernandes/Audio-Speech-To-Sign-Language-Converter) | Improved fork (with PR to upstream) used for initial-phase avatar rendering |
 | Early Sign-to-Text Prototype | [`Sign_language_detector`](https://github.com/JosephJonathanFernandes/Sign_language_detector) | Friend's repository used for initial project-idea prototyping |
 | Translation Inspiration | [`translate`](https://github.com/JosephJonathanFernandes/translate/tree/master) | Reference/inspiration repository for translation workflow |
-| Quiz & Leaderboard Prototype | [`Quiz_module`](https://github.com/JosephJonathanFernandes/Quiz_module) | Initial Redis-backed quiz module and leaderboard prototype |
+
+</details>
+
+### Quick Start
+
+```bash
+pip install -r requirements_api.txt -r requirements.txt
+mkdir -p models
+gh release download v2.0.3 --repo JosephJonathanFernandes/sign_to_text_module --pattern "model.onnx" --pattern "model_int8.onnx" --pattern "model_metadata.json" --dir models
+uvicorn api.app:app --host 0.0.0.0 --port 8000
+```
+
+Verify readiness:
+```bash
+curl http://127.0.0.1:8000/health
+```
 
 ### Download Pretrained Checkpoints
 
