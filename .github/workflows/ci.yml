@@ -207,3 +207,41 @@ jobs:
         env:
           CI_REQUIRE_INT8: "1"
         run: pytest tests/unit/test_quantization_parity.py tests/api/test_endpoints.py -m model_required -v --tb=short
+
+  api-clean-install:
+    name: API Clean Install & Uvicorn Smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install runtime dependencies
+        run: |
+          pip install -r requirements_api.txt -r requirements.txt
+
+      - name: Download v2.0.2 release weights
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p models
+          gh release download v2.0.2 --repo ${{ github.repository }} --pattern "model.onnx" --pattern "model_metadata.json" --dir models
+
+      - name: Start uvicorn and verify /health
+        run: |
+          uvicorn api.app:app --host 127.0.0.1 --port 8000 &
+          PID=$!
+          trap "kill $PID || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/health > /tmp/health.json; then
+              cat /tmp/health.json
+              python -c "import json; d = json.load(open('/tmp/health.json')); assert d['backend'] == 'onnx-fp32', d"
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
