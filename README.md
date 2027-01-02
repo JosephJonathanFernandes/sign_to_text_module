@@ -17,6 +17,8 @@ This repository is the real-time isolated sign recognition service within the **
 | Component | Repository | Role |
 | --- | --- | --- |
 | Sign-to-Text Module | [`sign_to_text_module`](https://github.com/JosephJonathanFernandes/sign_to_text_module) | Canonical 301-class MediaPipe + `SignLanguageGRU` ONNX/FastAPI inference service |
+| Combined System (Sem 8 Viva, Aug 2026) | [`vaksetu`](https://github.com/JosephJonathanFernandes/vaksetu) | Full combined Vāksetu platform presented at the Semester 8 viva |
+| Initial Prototype (Sem 7 Viva, Jan 2026) | [`Vak-Setu`](https://github.com/JosephJonathanFernandes/Vak-Setu) | Semester 7 initial prototyping repository |
 | FYP Documentation & Integrated Stack | [`FYP_DOCS`](https://github.com/JosephJonathanFernandes/FYP_DOCS) | Semester 7–8 reports, viva materials, and integrated Next.js / CTC snapshot |
 
 ### Download Pretrained Checkpoints
