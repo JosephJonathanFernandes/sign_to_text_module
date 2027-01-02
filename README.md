@@ -10,6 +10,12 @@ A real-time Indian Sign Language (ISL) recognition system. This module extracts 
 
 This project is part of a Final Year Project (FYP) focused on low-latency, real-time edge inference for sign language translation.
 
+### Highlights
+- **Architecture:** `364.5K`-parameter `SignLanguageGRU` (Conv1D + 21-joint Spatial GNN + 3-layer BiGRU + 4-head proximity-biased attention) on `20 × 506` MediaPipe hand + face-anchor landmarks.
+- **CPU Inference:** **`2.37 ms` p50** (`1.66 ms` 1-thread) via FP32 ONNX Runtime (`~6.2×` faster than PyTorch eager mode on Intel Core i5-1235U); `1.47 MB` FP32 / `1.04 MB` INT8.
+- **Honest Evaluation:** **`93.30%`–`95.35%`** duplicate-filtered accuracy across 300 signs (explicitly auditing and reporting `48.73%` exact-duplicate leakage in the random clip-level split).
+- **Production & CI:** FastAPI REST/WebSocket streaming (`/health`, `/predict`, `/ws/translate`), 7/7 green GitHub Actions jobs (including clean-install `uvicorn` smoke & release-weight parity), and Zenodo DOI [`10.5281/zenodo.25888902`](https://doi.org/10.5281/zenodo.25888902).
+
 ## Vāksetu system
 
 This repository is the real-time isolated sign recognition service within the **Vāksetu** Indian Sign Language (ISL) assistive learning platform:
