@@ -22,7 +22,7 @@ This repository is the real-time isolated sign recognition service within the **
 
 ```bash
 mkdir -p models
-gh release download v2.0.2 --repo JosephJonathanFernandes/sign_to_text_module --pattern "model.onnx" --pattern "model_int8.onnx" --pattern "model_metadata.json" --dir models
+gh release download v2.0.3 --repo JosephJonathanFernandes/sign_to_text_module --pattern "model.onnx" --pattern "model_int8.onnx" --pattern "model_metadata.json" --dir models
 ```
 
 | Artifact | Size | SHA-256 |

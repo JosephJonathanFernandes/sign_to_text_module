@@ -179,7 +179,7 @@ jobs:
         continue-on-error: true  # May fail if optional imports (mediapipe) not installed in CI
 
   model-tests:
-    name: Model-Required Tests (Release v2.0.2)
+    name: Model-Required Tests (Release v2.0.3)
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch'
     steps:
@@ -196,12 +196,12 @@ jobs:
           pip install numpy scipy tqdm h5py fastapi pydantic httpx httpx2 psutil scikit-learn onnxruntime onnx pytest
           pip install torch --index-url https://download.pytorch.org/whl/cpu
 
-      - name: Download v2.0.2 release weights
+      - name: Download v2.0.3 release weights
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p models
-          gh release download v2.0.2 --repo ${{ github.repository }} --pattern "model*" --dir models
+          gh release download v2.0.3 --repo ${{ github.repository }} --pattern "model*" --dir models
 
       - name: Run model-required quantization & latency tests
         env:
@@ -224,12 +224,12 @@ jobs:
         run: |
           pip install -r requirements_api.txt -r requirements.txt
 
-      - name: Download v2.0.2 release weights
+      - name: Download v2.0.3 release weights
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p models
-          gh release download v2.0.2 --repo ${{ github.repository }} --pattern "model.onnx" --pattern "model_metadata.json" --dir models
+          gh release download v2.0.3 --repo ${{ github.repository }} --pattern "model.onnx" --pattern "model_metadata.json" --dir models
 
       - name: Start uvicorn and verify /health
         run: |
